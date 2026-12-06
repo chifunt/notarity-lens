@@ -1,273 +1,232 @@
 import { useNavigate } from "react-router-dom";
-import {
-  CalendarDays,
-  Globe2,
-  PackageCheck,
-  Receipt as ReceiptIcon,
-  Send,
-  UserRound,
-} from "lucide-react";
+import { ArrowLeft, CircleAlert, Send } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { PayloadPreview } from "@/features/lens/components/PayloadPreview";
 import { ReviewSection } from "@/features/lens/components/ReviewSection";
-import { StatusBadge } from "@/features/lens/components/StatusBadge";
-import { formatEuro } from "@/features/lens/format";
-import { readyForSubmit, unresolvedConfirmationFields } from "@/features/lens/readiness";
-import { useLensStore } from "@/features/lens/store";
 import {
-  DemoError,
-  RequireFixture,
-  ScreenFrame,
-  SubmissionDocumentPreview,
-  fixtureBillingSummary,
-  fixtureCountrySummary,
-  fixtureHasHardCopy,
-  fixtureParticipantSummary,
-  fixtureProductSummary,
-  fixtureShippingSummary,
-  reviewActionForField,
-  reviewStatusForFields,
-  reviewStatuses,
-} from "./shared";
+  formatAddress,
+  formatBooleanChoice,
+  formatCountry,
+  formatFieldValue,
+  formatParticipants,
+  formatProductName,
+  formatSlot,
+} from "@/features/lens/display";
+import { fieldByKey, unresolvedFields } from "@/features/lens/edits";
+import { formatEuro } from "@/features/lens/format";
+import { useLensStore } from "@/features/lens/store";
+import type { FieldStatus, LensFixture } from "@/features/lens/types";
+import { RequireFixture, ScreenFrame, fieldSpecs, screenForField } from "./shared";
+
+const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Vienna";
+
+function statusOf(fixture: LensFixture, key: string, fallback: FieldStatus = "missing"): FieldStatus {
+  return fieldByKey(fixture.inference, key)?.status ?? fallback;
+}
 
 export function ReviewScreen() {
   const navigate = useNavigate();
-  const submitBooking = useLensStore((state) => state.submitBooking);
+  const price = useLensStore((state) => state.price);
+  const blockers = useLensStore((state) => state.blockers);
+  const selectedSlot = useLensStore((state) => state.selectedSlot);
+  const engine = useLensStore((state) => state.engine);
   const loading = useLensStore((state) => state.loading);
-  const appointmentSelection = useLensStore((state) => state.appointmentSelection);
+  const submitBooking = useLensStore((state) => state.submitBooking);
+  const confirmFields = useLensStore((state) => state.confirmFields);
 
   return (
     <RequireFixture>
-      {(fixture, price) => {
+      {(fixture) => {
         const payload = fixture.payload;
-        const unresolvedFields = unresolvedConfirmationFields(fixture.inference);
-        const peopleStatus = unresolvedFields.some((field) =>
-          fixture.inference.people.some((personField) => personField.key === field.key),
-        )
-          ? "needs_review"
-          : reviewStatusForFields(fixture.inference.people);
-        const statuses = reviewStatuses(fixture.inference, {
-          hasHardCopy: fixtureHasHardCopy(fixture),
-          hasShippingDetails: Boolean(
-            payload?.shippingDetails || fixture.inference.shippingAddress,
-          ),
-          hasPayloadProducts: Boolean(payload?.products.length),
-        });
-        const readyToSubmit =
-          Boolean(payload) && readyForSubmit(fixture.inference, Boolean(price));
-        const submitLabel = !payload
-          ? "Payload not ready"
-          : price?.source === "mock"
-            ? "Create mock booking request"
-            : "Create booking request";
-        const appointmentSummary = `${appointmentSelection.dateLabel} at ${appointmentSelection.time}`;
-        const summary = [
-          {
-            icon: Globe2,
-            label: "Country of use",
-            value: fixtureCountrySummary(fixture),
-          },
-          { icon: PackageCheck, label: "Booking", value: fixtureProductSummary(fixture) },
-          { icon: CalendarDays, label: "Appointment", value: appointmentSummary },
-          { icon: UserRound, label: "Client", value: fixture.name },
-          {
-            icon: ReceiptIcon,
-            label: "Total",
-            value: price ? formatEuro(price.confirmedPrice) : "Pending",
-          },
+        const unresolved = unresolvedFields(fixture.inference);
+        const open = [
+          ...blockers.map((blocker) => ({
+            key: blocker.field,
+            text: blocker.message,
+            action: `Add ${fieldSpecs[blocker.field]?.label.toLowerCase() ?? "it"}`,
+          })),
+          ...unresolved
+            .filter((field) => !blockers.some((blocker) => blocker.field === field.key))
+            .map((field) => ({
+              key: field.key,
+              text: `${field.label}: ${formatFieldValue(field)} has not been confirmed.`,
+              action: "Review",
+            })),
+          ...(selectedSlot ? [] : [{ key: "participantSlot", text: "Choose an appointment time.", action: "Choose time" }]),
         ];
+        const ready = Boolean(payload && price) && open.length === 0;
+        const live = engine.notarity === "live";
+        const go = (key: string) => () => navigate(screenForField(key));
 
         return (
-          <ScreenFrame
-            railAction={
-              <div className="grid gap-2">
-                <Button
-                  type="button"
-                  className="w-full"
-                  onClick={async () => {
-                    const submitted = await submitBooking();
-                    if (submitted) navigate("/lens/success");
-                  }}
-                  disabled={loading || !readyToSubmit}
-                >
-                  <Send className="h-4 w-4" aria-hidden="true" />
-                  {loading
-                    ? "Creating..."
-                    : readyToSubmit
-                      ? submitLabel
-                      : "Confirm required fields first"}
-                </Button>
-                <Button
-                  type="button"
-                  variant="outline"
-                  className="w-full"
-                  onClick={() => navigate("/lens/appointment")}
-                  disabled={loading}
-                >
-                  Back
-                </Button>
+          <ScreenFrame>
+            <div className="mx-auto grid max-w-4xl gap-5">
+              <div>
+                <h1 className="text-3xl font-semibold text-foreground">Check your answers</h1>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+                  Lens prepared this from your documents. Nothing is sent until you create the
+                  booking request.
+                </p>
               </div>
-            }
-          >
-            <DemoError />
-            <div className="grid gap-5">
-              <section className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)]">
-                <div className="flex flex-wrap items-start justify-between gap-3">
-                  <div>
-                    <h1 className="text-3xl font-semibold text-foreground">
-                      Final review
-                    </h1>
-                    <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                      Lens prepared a draft from your documents. Nothing is submitted
-                      until you confirm.
-                    </p>
+
+              {open.length ? (
+                <section
+                  aria-label="Still needed"
+                  className="rounded-xl border border-status-needs-review bg-status-needs-review p-5 text-status-needs-review-foreground"
+                >
+                  <div className="flex items-center gap-2">
+                    <CircleAlert className="h-5 w-5" aria-hidden="true" />
+                    <h2 className="text-base font-semibold">
+                      {open.length} thing{open.length === 1 ? "" : "s"} still needed before you can book
+                    </h2>
                   </div>
-                  <StatusBadge status="confirmed" />
-                </div>
-                <ul className="mt-5 grid gap-4 sm:grid-cols-2">
-                  {summary.map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <li
-                        key={item.label}
-                        className="flex items-start gap-3 rounded-lg border border-border bg-lens-surface-muted p-3"
-                      >
-                        <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
-                          <Icon className="h-4 w-4" aria-hidden="true" />
-                        </span>
-                        <div className="min-w-0">
-                          <p className="text-xs font-medium uppercase text-muted-foreground">
-                            {item.label}
-                          </p>
-                          <p className="mt-0.5 text-sm font-semibold text-foreground">
-                            {item.value}
-                          </p>
-                        </div>
-                      </li>
-                    );
-                  })}
-                </ul>
-              </section>
-              {unresolvedFields.length ? (
-                <section className="rounded-xl border border-status-needs-review bg-card p-5 shadow-[var(--shadow-card)]">
-                  <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div>
-                      <h2 className="text-base font-semibold text-foreground">
-                        Confirm these before submit
-                      </h2>
-                      <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                        Lens will not create a booking request while required document
-                        inferences still need review.
-                      </p>
-                    </div>
-                    <StatusBadge status="needs_review" />
-                  </div>
-                  <div className="mt-4 grid gap-3">
-                    {unresolvedFields.map((field) => (
-                      <div
-                        key={field.key}
-                        className="grid gap-2 rounded-lg border border-border bg-lens-surface-muted p-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-start"
-                      >
-                        <div className="min-w-0">
-                          <p className="text-sm font-semibold text-foreground">
-                            {field.label}
-                          </p>
-                          {field.explanation ? (
-                            <p className="mt-1 text-sm leading-6 text-muted-foreground">
-                              {field.explanation}
-                            </p>
+                  <ul className="mt-3 grid gap-2">
+                    {open.map((item) => (
+                      <li key={item.key} className="flex flex-wrap items-center justify-between gap-2 text-sm">
+                        <span>{item.text}</span>
+                        <span className="flex gap-2">
+                          {item.action === "Review" ? (
+                            <Button type="button" size="sm" onClick={() => void confirmFields([item.key])}>
+                              Confirm
+                            </Button>
                           ) : null}
-                        </div>
-                        <div className="grid justify-items-start gap-2 sm:justify-items-end">
-                          <StatusBadge status={field.status} />
-                          {(() => {
-                            const action = reviewActionForField(field);
-                            return (
-                              <Button
-                                type="button"
-                                variant="outline"
-                                size="sm"
-                                onClick={() => navigate(action.path)}
-                              >
-                                {action.label}
-                              </Button>
-                            );
-                          })()}
-                        </div>
-                      </div>
+                          <Button type="button" size="sm" variant="outline" onClick={go(item.key)}>
+                            {item.action}
+                          </Button>
+                        </span>
+                      </li>
                     ))}
-                  </div>
+                  </ul>
                 </section>
               ) : null}
+
               <ReviewSection
-                title="Country and route"
+                title="Where and what"
                 disabled={loading}
                 rows={[
                   {
                     label: "Country of use",
-                    value: fixtureCountrySummary(fixture),
+                    value: formatCountry(fixture.inference.countryOfUse.value),
                     status: fixture.inference.countryOfUse.status,
-                    onChange: () => navigate("/lens/country"),
+                    onChange: go("countryOfUse"),
                   },
                   {
-                    label: "Products",
-                    value: fixtureProductSummary(fixture),
-                    status: statuses.products,
-                    onChange: () => navigate("/lens/plan"),
+                    label: "Notarisation",
+                    value: payload
+                      ? payload.products.map((product) => formatProductName(product.id)).join(" + ")
+                      : formatFieldValue(fieldByKey(fixture.inference, "recommendedProduct") ?? ({ value: "" } as never)),
+                    status: statusOf(fixture, "recommendedProduct"),
+                    onChange: go("recommendedProduct"),
                   },
                   {
-                    label: "Hard copy",
-                    value: fixtureShippingSummary(fixture),
-                    status: statuses.hardCopy,
-                    onChange: () => navigate("/lens/plan"),
+                    label: "Apostille",
+                    value: payload
+                      ? payload.products.some((product) => product.apostille === true)
+                        ? "Yes"
+                        : "No"
+                      : formatBooleanChoice(fixture.inference.apostille?.value),
+                    status: statusOf(fixture, "apostille", "not_applicable"),
+                    onChange: go("apostille"),
+                  },
+                  {
+                    label: "Documents",
+                    value: fixture.documents.map((document) => document.filename).join(", "),
+                    status: "confirmed",
                   },
                 ]}
               />
+
               <ReviewSection
-                title="People and addresses"
+                title="People and appointment"
                 disabled={loading}
                 rows={[
                   {
-                    label: "Participant",
-                    value: fixtureParticipantSummary(fixture),
-                    status: peopleStatus,
-                    onChange: () => navigate("/lens/appointment"),
+                    label: "Signer",
+                    value: String(fieldByKey(fixture.inference, "participant")?.value ?? "Not provided"),
+                    status: statusOf(fixture, "participant"),
+                    onChange: go("participant"),
+                  },
+                  {
+                    label: "Invited by email",
+                    value: payload
+                      ? formatParticipants(payload)
+                      : String(fieldByKey(fixture.inference, "participantEmail")?.value ?? "Not provided"),
+                    status: statusOf(fixture, "participantEmail"),
+                    onChange: go("participantEmail"),
                   },
                   {
                     label: "Appointment",
-                    value: `${appointmentSummary} (${appointmentSelection.timezone})`,
-                    status: "confirmed",
-                    onChange: () => navigate("/lens/appointment"),
-                  },
-                  {
-                    label: "Billing",
-                    value: fixtureBillingSummary(fixture),
-                    status: statuses.billing,
-                    onChange: () => navigate("/lens/evidence"),
-                  },
-                  {
-                    label: "Shipping",
-                    value: fixtureShippingSummary(fixture),
-                    status: statuses.shipping,
-                    onChange: () => navigate("/lens/country"),
+                    value: selectedSlot ? formatSlot(selectedSlot, localZone) : "Not chosen",
+                    status: selectedSlot ? "confirmed" : "missing",
+                    onChange: go("participant"),
                   },
                 ]}
               />
-              <SubmissionDocumentPreview fixture={fixture} />
-              {payload ? (
-                <PayloadPreview payload={payload} />
-              ) : (
-                <section className="rounded-xl border border-status-needs-review bg-card p-5 shadow-[var(--shadow-card)]">
-                  <h2 className="text-base font-semibold text-foreground">
-                    Payload preview pending
-                  </h2>
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                    The uploaded PDF evidence is ready for review. Product IDs,
-                    appointment details, price, and submit payload still need to be
-                    generated before booking.
+
+              <ReviewSection
+                title="Billing, delivery and price"
+                disabled={loading}
+                rows={[
+                  {
+                    label: "Billing address",
+                    value: payload
+                      ? formatAddress(payload.billingDetails)
+                      : String(fixture.inference.billingAddress?.value ?? "Not provided"),
+                    status: statusOf(fixture, "billingAddress"),
+                    onChange: go("billingAddress"),
+                  },
+                  {
+                    label: "Paper original",
+                    value: payload?.hardCopy.hardCopy
+                      ? `Shipped to ${formatAddress(payload.shippingDetails)}`
+                      : fixture.inference.hardCopy?.value === true
+                        ? "Wanted; delivery address needed"
+                        : "Not needed, delivered digitally",
+                    status: payload?.hardCopy.hardCopy
+                      ? statusOf(fixture, "shippingAddress")
+                      : statusOf(fixture, "hardCopy", "not_applicable"),
+                    onChange: go("hardCopy"),
+                  },
+                  {
+                    label: "Total",
+                    value: price ? formatEuro(price.confirmedPrice) : "Not priced yet",
+                    status: price ? "confirmed" : "missing",
+                    onChange: () => navigate("/lens/cost"),
+                  },
+                ]}
+              />
+
+              {payload ? <PayloadPreview payload={payload} /> : null}
+
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)]">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => navigate("/lens/appointment")}
+                  disabled={loading}
+                >
+                  <ArrowLeft className="h-4 w-4" aria-hidden="true" />
+                  Back
+                </Button>
+                <div className="flex flex-wrap items-center gap-3">
+                  <p className="text-xs text-muted-foreground">
+                    {live
+                      ? "Prices and times come from Notarity staging. The request is validated, not sent."
+                      : "Demo mode: the request is built and validated, not sent to Notarity."}
                   </p>
-                </section>
-              )}
+                  <Button
+                    type="button"
+                    size="lg"
+                    disabled={!ready || loading}
+                    onClick={async () => {
+                      if (await submitBooking()) navigate("/lens/success");
+                    }}
+                  >
+                    <Send className="h-4 w-4" aria-hidden="true" />
+                    {loading ? "Creating…" : "Create demo booking request"}
+                  </Button>
+                </div>
+              </div>
             </div>
           </ScreenFrame>
         );

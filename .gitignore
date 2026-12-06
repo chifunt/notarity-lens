@@ -13,3 +13,4 @@ test-results/
 *.log
 .local/
 tmp/
+docs/media/*.webm

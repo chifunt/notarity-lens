@@ -175,17 +175,53 @@ export type AppointmentPayload = z.infer<typeof AppointmentPayloadSchema>;
 
 export const ProductFixtureSchema = z.object({
   id: z.string(),
+  /** Stable semantic name the reader uses; never sent to Notarity. */
+  key: z.string(),
   tag: z.string().optional(),
   title: z.string(),
+  description: z.string(),
   baseFee: z.number().int().nonnegative(),
   apostilleRequired: z.boolean(),
   showApostille: z.boolean(),
+  apostillePrice: z.number().int().nonnegative(),
+  showFileUpload: z.boolean(),
   fileUploadRequired: z.boolean(),
+  showProofOfRepresentation: z.boolean(),
   hardCopySupported: z.boolean(),
   instantNotarisationSupported: z.boolean(),
 });
 
 export type ProductFixture = z.infer<typeof ProductFixtureSchema>;
+
+export type BookingFormComponent = {
+  type: string;
+  accessor?: string;
+  props?: Record<string, unknown>;
+  condition?: "ISDEFINED" | "INCLUDES" | "EQUAL" | "INTERSECTS" | "ISTRUE";
+  compare?: string;
+  value?: unknown;
+  components?: BookingFormComponent[];
+  elseComponents?: BookingFormComponent[];
+};
+
+export type BookingForm = {
+  id: string;
+  slug: string;
+  options: { shippingFee: number; expressShippingFee: number };
+  pages: Array<{ title: string; components: BookingFormComponent[] }>;
+};
+
+export const TimeslotSchema = z.object({
+  id: z.string(),
+  startTime: z.string(),
+  endTime: z.string(),
+  available: z.number().int().nonnegative(),
+  taken: z.number().int().nonnegative(),
+  _timeslotLabel: z.string(),
+  deleted: z.boolean(),
+});
+
+export type Timeslot = z.infer<typeof TimeslotSchema>;
 
 export const DocumentFactExtractionSchema = z.object({
   persona: z.string().optional(),
@@ -198,69 +234,8 @@ export const DocumentFactExtractionSchema = z.object({
   hardCopy: InferredFieldSchema.optional(),
   apostille: InferredFieldSchema.optional(),
   uncertainties: z.array(z.string()).default([]),
+  /** What each uploaded document is, keyed by document id. */
+  documentKinds: z.record(z.string(), z.string()).optional(),
 });
 
 export type DocumentFactExtraction = z.infer<typeof DocumentFactExtractionSchema>;
-
-export const LensDraftSchema = z.object({
-  sessionId: z.string(),
-  mode: z.enum(["mock", "live"]),
-  persona: z
-    .enum([
-      "joshua",
-      "robert",
-      "elizabeth",
-      "amara",
-      "noah",
-      "sofia",
-      "kenji",
-      "priya",
-    ])
-    .optional(),
-  files: z.array(ExtractedDocumentSchema),
-  inference: DocumentFactExtractionSchema.optional(),
-  countryOfUse: z.object({
-    value: z.string().optional(),
-    status: FieldStatusSchema,
-    evidence: z.array(EvidenceRefSchema).default([]),
-  }),
-  billingCountry: z.string().optional(),
-  shippingCountry: z.string().optional(),
-  products: z.array(NotarityProductSelectionSchema).default([]),
-  participants: z.array(ParticipantSchema).default([]),
-  billingDetails: AddressSchema.optional(),
-  contactDetails: ContactDetailsSchema.optional(),
-  hardCopy: z
-    .object({
-      hardCopy: z.boolean(),
-      expressShipping: z.boolean(),
-    })
-    .default({ hardCopy: false, expressShipping: false }),
-  shippingDetails: ShippingDetailsSchema.optional(),
-  timeslots: z.array(z.string()).default([]),
-  confirmedPrice: z.number().optional(),
-});
-
-export type LensDraft = z.infer<typeof LensDraftSchema>;
-
-export const PersonaFixtureSchema = z.object({
-  id: z.enum([
-    "joshua",
-    "robert",
-    "elizabeth",
-    "amara",
-    "noah",
-    "sofia",
-    "kenji",
-    "priya",
-  ]),
-  name: z.string(),
-  scenario: z.string(),
-  documents: z.array(ExtractedDocumentSchema),
-  inference: DocumentFactExtractionSchema,
-  products: z.array(ProductFixtureSchema),
-  priceLines: z.array(PriceLineSchema),
-  payload: AppointmentPayloadSchema,
-});
-
-export type PersonaFixture = z.infer<typeof PersonaFixtureSchema>;

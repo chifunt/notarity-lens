@@ -1,28 +1,146 @@
 import { Hono } from "hono";
 import { cors } from "hono/cors";
-import { createLensRoutes } from "./routes/lens-routes.js";
+import { z } from "zod";
+import {
+  confirmedPriceFromLines,
+  mockTimeslots,
+  priceLinesForPayload,
+  submissionProblems,
+} from "@notarity-lens/notarity";
+import {
+  AppointmentPayloadSchema,
+  bookingFormFixture,
+  ExtractedDocumentSchema,
+  PriceLineSchema,
+  productFixtures,
+  TimeslotSchema,
+} from "@notarity-lens/shared";
+import { getApiConfig, type ApiConfig } from "./config.js";
+import { readWithConfig, type ModelCall } from "./reader.js";
 
-export function createApiApp() {
+const InferBody = z.object({ documents: z.array(ExtractedDocumentSchema).min(1).max(10) });
+const SubmitBody = z.object({
+  payload: AppointmentPayloadSchema,
+  filenames: z.array(z.string()).default([]),
+});
+
+const LOCAL_ORIGIN = /^https?:\/\/(localhost|127\.0\.0\.1|\[::1\])(:\d+)?$/;
+
+function notarityHeaders(notarity: NonNullable<ApiConfig["notarity"]>, json = false) {
+  const headers: Record<string, string> = { accept: "application/json" };
+  if (json) headers["content-type"] = "application/json";
+  if (notarity.bearerToken) headers.authorization = `Bearer ${notarity.bearerToken}`;
+  else if (notarity.basicAuth) {
+    const { username, password } = notarity.basicAuth;
+    headers.authorization = `Basic ${Buffer.from(`${username}:${password}`).toString("base64")}`;
+  }
+  return headers;
+}
+
+export type AppOptions = {
+  config?: ApiConfig;
+  /** Replaces the model call and the outgoing HTTP client in tests. */
+  modelCall?: ModelCall;
+  fetch?: typeof fetch;
+};
+
+export function createApiApp(options: AppOptions = {}) {
+  const config = options.config ?? getApiConfig();
+  const http = options.fetch ?? fetch;
   const app = new Hono();
 
   app.use(
     "*",
     cors({
-      origin: [
-        "http://localhost:5173",
-        "http://127.0.0.1:5173",
-        "http://localhost:5174",
-        "http://127.0.0.1:5174",
-        "http://localhost:5175",
-        "http://127.0.0.1:5175",
-      ],
+      // Any local dev port, plus origins named in WEB_ORIGINS.
+      origin: (origin) =>
+        LOCAL_ORIGIN.test(origin) || config.webOrigins.includes(origin) ? origin : null,
       allowMethods: ["GET", "POST", "OPTIONS"],
-      allowHeaders: ["Content-Type", "Authorization"],
+      allowHeaders: ["Content-Type"],
     }),
   );
 
-  app.get("/health", (c) => c.json({ ok: true }));
-  app.route("/api", createLensRoutes());
+  app.onError((error, c) => {
+    console.error(error instanceof Error ? error.message : error);
+    return c.json({ error: "Something went wrong on the server." }, 500);
+  });
+
+  app.get("/health", (c) =>
+    c.json({
+      ok: true,
+      reader: config.llm ? { kind: "llm", model: config.llm.model } : { kind: "rules" },
+      notarity: config.notarity ? "live" : "offline",
+    }),
+  );
+
+  app.get("/api/booking-form", (c) => c.json(bookingFormFixture));
+  app.get("/api/products", (c) => c.json(productFixtures));
+
+  app.post("/api/infer", async (c) => {
+    const body = InferBody.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "Send between 1 and 10 extracted documents." }, 400);
+    return c.json(await readWithConfig(body.data.documents, config, options.modelCall));
+  });
+
+  app.post("/api/price", async (c) => {
+    const payload = AppointmentPayloadSchema.safeParse(await c.req.json().catch(() => undefined));
+    if (!payload.success) return c.json({ error: "That is not a valid appointment request." }, 400);
+
+    if (!config.notarity) {
+      const lines = priceLinesForPayload(payload.data);
+      return c.json({ lines, confirmedPrice: confirmedPriceFromLines(lines), source: "offline" });
+    }
+
+    const response = await http(new URL("/appointment-requests/price", config.notarity.baseUrl), {
+      method: "POST",
+      headers: notarityHeaders(config.notarity, true),
+      body: JSON.stringify(payload.data),
+    });
+    if (!response.ok) return c.json({ error: `Notarity pricing answered ${response.status}.` }, 502);
+    const lines = z.array(PriceLineSchema).safeParse(await response.json());
+    if (!lines.success) return c.json({ error: "Notarity pricing sent an unexpected answer." }, 502);
+    return c.json({
+      lines: lines.data,
+      confirmedPrice: confirmedPriceFromLines(lines.data),
+      source: "live",
+    });
+  });
+
+  app.get("/api/timeslots", async (c) => {
+    const label = c.req.query("label");
+    if (!label) return c.json({ error: "A timeslot label is required." }, 400);
+
+    if (!config.notarity) return c.json(mockTimeslots({ timeslotLabel: label }));
+
+    const url = new URL("/appointment-requests/timeslots", config.notarity.baseUrl);
+    const start = new Date();
+    url.searchParams.set("_timeslotLabel", label);
+    url.searchParams.set("startDate", start.toISOString());
+    url.searchParams.set("endDate", new Date(start.getTime() + 7 * 86_400_000).toISOString());
+    const response = await http(url, { headers: notarityHeaders(config.notarity) });
+    if (!response.ok) return c.json({ error: `Notarity timeslots answered ${response.status}.` }, 502);
+    const slots = z.array(TimeslotSchema).safeParse(await response.json());
+    if (!slots.success) return c.json({ error: "Notarity timeslots sent an unexpected answer." }, 502);
+    return c.json(slots.data.filter((slot) => !slot.deleted && slot.available > slot.taken));
+  });
+
+  // Creating a real appointment request sends real emails and occupies a
+  // notary's calendar, so this prototype stops one step short: it validates
+  // the request exactly as it would be sent and returns it as a demo booking.
+  app.post("/api/submit", async (c) => {
+    const body = SubmitBody.safeParse(await c.req.json().catch(() => undefined));
+    if (!body.success) return c.json({ error: "That is not a valid appointment request." }, 400);
+
+    const problems = submissionProblems(body.data.payload, body.data.filenames);
+    if (problems.length) return c.json({ error: problems.join(" ") }, 422);
+
+    return c.json({
+      ok: true,
+      id: `demo_${Date.now().toString(36)}`,
+      mode: "demo",
+      payload: body.data.payload,
+    });
+  });
 
   return app;
 }

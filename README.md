@@ -1,232 +1,173 @@
 # Notarity Lens
 
-START HACK Hackathon Vienna 2026 project for Notarity.
+**Upload the document you need notarised. Lens reads it, shows you where every
+detail comes from, and turns it into the right notary booking.**
 
-Notarity Lens is a document-first booking assistant for remote notarisation. It
-reads uploaded documents, extracts the facts that matter, shows the exact
-evidence behind each inference, asks the user to confirm or edit the details, and
-turns the result into a Notarity-ready booking request.
+Built for [Notarity](https://notarity.com)'s challenge at START Hack Vienna
+2026 and finished afterwards into a working demo. It is a prototype, not an
+official Notarity product, and it never creates a real booking.
 
-Core pitch:
+![Walkthrough: two PDFs become a priced NIE booking](docs/media/walkthrough.gif)
 
-> Notarity already made notarisation remote. We made the confusing part before
-> the appointment understandable.
+## The problem
 
-## Research Story
+Notarity already made the notary appointment remote. The confusing part is
+what comes before it. The booking form asks for a "destination country", a
+product, apostille and hard-copy options, and most people cannot answer those
+with confidence, even though the answers are sitting in the document they are
+holding.
 
-The project started from a simple observation in the START HACK Notarity brief:
-the appointment itself is already remote, but the preparation work before the
-appointment still asks users to understand legal, geographic, and product
-details they often cannot confidently interpret.
+The worst of these is the country. One page of a power of attorney can name
+three countries that mean three different things:
 
-Our research focused on the gap between "I have this document" and "I know which
-Notarity booking to create." The risky part is not only reading a PDF. It is
-understanding what the document is for, where it will be used, which country
-controls the booking route, which supporting documents are required, whether a
-hard copy or apostille is needed, who must sign, and what the user should expect
-to pay.
+- Joshua **lives** in the United States,
+- his document will be **used** in Spain,
+- and the paper original is **shipped** to Barcelona.
 
-The clearest research finding was that country semantics must be kept separate.
-A document can mention a person's nationality, home address, billing country,
-shipping destination, and country of use in the same page. For Notarity, those
-are not interchangeable. The most important example in the demo is Joshua Timms:
-he lives and pays from the United States, but the notarised NIE application is
-for Spain and the hard copy ships to Barcelona.
+Only the second one decides the booking. Pick the wrong one and you book the
+wrong product at the wrong price.
 
-That shaped the product principle:
+## What Lens does
 
-> The AI can read and explain evidence, but the user and deterministic booking
-> logic must stay in control.
+| | |
+|---|---|
+| ![Evidence marked on the PDF](docs/media/03-evidence.png) | **Reads the document and shows its evidence.** Every detail is tied to the passage it was read from, marked on the PDF itself. Select a quote and the page scrolls to it. |
+| ![Three countries, three roles](docs/media/04-country.png) | **Separates the countries by role.** Where you live, where the document is used, where the original goes. A home address is never taken as the country of use. |
+| ![The route from the booking form](docs/media/05-route.png) | **Builds the route from Notarity's own form rules.** An NIE application for Spain automatically brings the companion form, the apostille and the right file under each product. |
+| ![Missing country is asked for](docs/media/11-missing-country.png) | **Asks instead of guessing.** If the document does not say where it will be used, or points to two countries, Lens says so and waits for you. |
 
-We tested that principle with the original sample personas and then added a
-persona research matrix with generated PDFs. The matrix covered complete
-documents, insufficient evidence, conflicting country signals, hard-copy and
-apostille routing, and participant ambiguity. Those cases are documented in
-`docs/persona-research-results.md` and `docs/persona-case-results.md`.
+Then it prices the booking line by line, lets you pick an appointment, and
+shows the exact request that would go to Notarity before you create it.
 
-The conclusion was pragmatic: for the hackathon presentation, the best story is
-not "we support every legal document." The strongest story is "we can turn a
-real document set into a trustworthy Notarity booking path, show why each choice
-was made, and ask for confirmation exactly where uncertainty matters." That is
-why the final demo is Joshua-first while the broader persona set remains as a
-regression and research harness.
-
-## Tags
-
-`START HACK 2026` `Vienna` `Notarity` `AI` `DeepSeek` `PDF extraction`
-`document automation` `legaltech` `remote notarisation` `React` `Vite` `Hono`
-`TypeScript`
-
-## Demo Scope
-
-The primary demo path is the Joshua Timms NIE application sample. The app is
-currently tuned to make that live walkthrough feel complete and reliable:
-
-- The upload screen is document-first, supports drag and drop, stages multiple
-  PDFs before continuing, and no longer offers a fileless path.
-- Demo sample requests are kept behind a collapsible demo section.
-- The Joshua demo uses the actual reference PDFs from
-  `_context/notarity-reference-materials/personas/joshua/documents`.
-- Uploaded and demo PDFs can be previewed in the app, with tab navigation when a
-  request has multiple documents.
-- The Analyze screen waits for the real backend document read before allowing
-  the user to continue.
-- The Evidence screen shows editable inferred details, evidence chips, and the
-  source PDF preview with document highlights.
-- Joshua's participant email is prefilled from the demo data so the appointment
-  step only needs confirmation.
-- Country, route, review, cost, appointment, and success screens are wired into
-  one guided booking flow.
-- The interface includes motion polish, staggered screen transitions, animated
-  cards, receipt updates, status badges, and reduced-motion support.
-
-Additional sample personas exist for testing inference boundaries, including
-cases where documents are complete and cases where the uploaded information is
-not enough. The project direction for the final hackathon demo is Joshua-first.
-
-## What Is Implemented
-
-- Text-layer PDF extraction in the API using `pdfjs-dist`.
-- Backend document upload endpoint with previewable uploaded files.
-- Fixture PDF serving for demo samples.
-- DeepSeek-backed inference when `MOCK_AI=false` and `DEEPSEEK_API_KEY` is set.
-- Deterministic fallback inference for safe local demos.
-- Editable evidence review for country of use, product, companion document,
-  client details, billing country, shipping destination, apostille, hard copy,
-  and participant email.
-- Country semantics screen that separates country of use, billing/home country,
-  and shipping destination.
-- Product route selection for the NIE number application and the required NIE
-  Personal Data companion document.
-- Live receipt/sidebar pattern for multi-column screens.
-- Mock-safe price, draft, and submit flow.
-- Unit and API tests for payload generation, condition logic, pricing,
-  inference mapping, fixtures, and smoke routes.
-
-## Architecture
-
-- `apps/web` - React, Vite, React Router, Tailwind CSS, Framer Motion, and
-  Zustand.
-- `apps/api` - Hono API server, PDF extraction, fixture serving, inference,
-  draft, price, and submit routes.
-- `packages/ai` - DeepSeek/OpenAI-compatible inference client and prompts.
-- `packages/notarity` - Notarity payload, pricing, and submission integration
-  boundary.
-- `packages/shared` - Shared schemas, fixtures, and flow types.
-
-Useful API routes:
-
-- `GET /health`
-- `GET /api/fixtures/:persona`
-- `GET /api/fixtures/:persona/documents/:documentId/pdf`
-- `POST /api/documents/upload`
-- `POST /api/infer`
-- `POST /api/draft`
-- `POST /api/price`
-- `POST /api/submit`
-
-## Run Locally
+## Try it
 
 ```bash
 pnpm install
-cp .env.example .env
-pnpm dev
+pnpm dev:web
 ```
 
-Open the web URL printed by Vite. The default is <http://localhost:5173>, but
-Vite may choose the next available port, such as <http://localhost:5174>, if the
-default port is already in use.
+Open <http://localhost:5173> and pick a sample case, or drop in your own PDF.
+That is the whole setup: no API key and no server. In this mode the documents
+are read in your browser and never leave it.
 
-API health runs at <http://localhost:8787/health>.
+Seven sample cases ship with the app. Each is a set of fictional PDFs that
+goes through exactly the same pipeline as an upload; nothing is pre-computed.
 
-## Environment
+| Sample | What it shows |
+|---|---|
+| Joshua Timms | Three countries on one page, two documents, apostille and hard copy: EUR 580 |
+| Robert Stevens | A simple route where the document has no email or phone, so Lens asks for exactly those |
+| Elizabeth Midgley | A bilingual FlexCo deed with a second signer who has to join the appointment |
+| Sofia Rossi | Two receiving authorities in two countries: a conflict the person resolves |
+| Noah Chen | No country of use in the document: asked for, not guessed from the address |
+| Kenji Tanaka | An NIE application uploaded without its required companion form |
+| Amara Okafor | Everything stated in the document: the shortest path to a booking |
 
-Use `.env.example` as the source for placeholders. Do not commit real secrets.
+## How it works
 
-Recommended demo-safe defaults:
-
-```env
-MOCK_NOTARITY=true
-MOCK_AI=true
-ALLOW_LIVE_SUBMIT=false
-VITE_API_BASE_URL=http://localhost:8787
+```mermaid
+flowchart LR
+  PDF["PDFs"] --> Text["Text per page<br/>(pdf.js)"]
+  Text --> Reader["Reader<br/>proposes facts + quotes"]
+  Reader --> Review["Person confirms<br/>or corrects"]
+  Review --> Draft["Booking form walk<br/>route + payload"]
+  Draft --> Price["Price"]
+  Price --> Submit["Validated request"]
 ```
 
-To use live DeepSeek inference locally:
+The design rule is a hard line between **reading** and **booking**.
 
-```env
-DEEPSEEK_API_KEY=
-DEEPSEEK_BASE_URL=https://api.deepseek.com
-DEEPSEEK_MODEL_FAST=deepseek-v4-flash
-DEEPSEEK_MODEL_REVIEW=deepseek-v4-pro
-MOCK_AI=false
-```
+**Reading proposes.** The reader turns page text into facts, each with the
+exact quote behind it. The default reader is deterministic and runs in the
+browser. It classifies every country mention by the words around it
+(nationality, home address, receiving authority, registered seat), finds the
+signer among the parties, and recognises the document type. Optionally the API
+can ask a language model instead; its answer is then *grounded*: every quote
+it cites is looked up in the document, quotes that are not there are thrown
+away, a field left without a real quote goes back to the person for review,
+and gaps are filled from the deterministic reader.
 
-DeepSeek keys are backend-only. Never prefix DeepSeek secrets with `VITE_`.
+**Booking decides.** Nothing Notarity-specific comes from the reader. Product
+ids, the product the form adds by itself, the timeslot label, per-product
+toggles and file-to-product mapping all come from walking a declarative copy
+of Notarity's booking form with its own condition operators. A correction by
+the person changes the facts, and the payload is rebuilt from the facts, so a
+changed country can never leave a stale product or price behind.
 
-Notarity integration flags:
+More detail is in [docs/architecture.md](docs/architecture.md).
 
-```env
-NOTARITY_API_BASE_URL=https://staging-api.notarity.com
-NOTARITY_BOOKING_FORM_SLUG=start-vienna-hackathon
-NOTARITY_ORIGIN=https://staging.notarity.com/#/my-companies/HpKfHmbViXxFEMzjtxln/appointment-requests
-NOTARITY_BOOKING_FORM_ID=kmVXjYM937qB8JTYG2yH
-NOTARITY_DRAFT_ID=vfniS9nfoq8nMpRqQj7Z
-NOTARITY_BASIC_AUTH_USERNAME=
-NOTARITY_BASIC_AUTH_PASSWORD=
-NOTARITY_BEARER_TOKEN=
-```
+### Layout
 
-Live submit remains blocked unless `ALLOW_LIVE_SUBMIT=true` is explicitly set.
-The hackathon demo should run in mock submit mode.
+| Path | What it is |
+|---|---|
+| `apps/web` | React + Vite app: the nine-step flow, the PDF evidence viewer, the browser runtime |
+| `apps/api` | Optional Hono API: model reading with grounding, live prices and timeslots |
+| `packages/ai` | The deterministic reader, quote grounding, the model prompt |
+| `packages/notarity` | Condition engine, booking-form walk, payload builder, offline pricing and timeslots |
+| `packages/shared` | Schemas, the product catalogue and booking form, country and address utilities |
+| `e2e` | Browser tests that take every sample from PDF to booking |
 
-## Scripts
+## Running with the API
+
+The API is optional. It adds two things the browser cannot do safely:
 
 ```bash
-pnpm dev
-pnpm typecheck
-pnpm lint
-pnpm test
-pnpm build
+cp .env.example .env   # then fill in what you want to use
+pnpm dev               # API on :8787, web on :5173
 ```
 
-Focused web checks:
+- **A language model as reader.** Set `LLM_API_KEY`, `LLM_BASE_URL` and
+  `LLM_MODEL` for any OpenAI-compatible endpoint. If the model fails or
+  returns junk, the API falls back to the deterministic reader and says so.
+- **Live prices and timeslots.** Set `MOCK_NOTARITY=false` and the staging
+  credentials to price through Notarity's own endpoint instead of the bundled
+  price list.
+
+The header of the app always says which reader and which data are in use.
+
+## Tests
 
 ```bash
-pnpm --filter @notarity-lens/web lint
-pnpm --filter @notarity-lens/web test
-pnpm --filter @notarity-lens/web build
+pnpm test        # 91 unit and API tests
+pnpm test:e2e    # 10 browser tests against the production build (uses local Chrome)
+pnpm read:pdf path/to/file.pdf   # see what the reader finds in any PDF
 ```
 
-## Recommended Demo Path
+The reader is tested against the sample PDFs themselves, including a check
+that every quote it cites really is on the page it cites. The payload builder
+is tested against Notarity's documented reference booking (the NIE case must
+come out at EUR 580 with the documented product ids and options).
 
-1. Start the app with `pnpm dev`.
-2. Open the web URL printed by Vite.
-3. Expand the demo sample requests section.
-4. Select the Joshua Timms demo sample.
-5. Wait on Analyze until the documents are fully read.
-6. Continue to Evidence and inspect the PDFs, highlights, evidence chips, and
-   editable extracted details.
-7. Confirm or edit the country of use, product route, companion document,
-   client, address, apostille, hard copy, and participant email details.
-8. Continue through Country, Route, Review, Cost, Appointment, and Success.
-9. Use the final payload preview to show what would be submitted to Notarity.
+## Limits, stated plainly
 
-## Demo Boundaries
+- **Not a real booking.** Creating an appointment request on Notarity's
+  staging system sends real emails, so the prototype stops one step short: it
+  builds and validates the exact request and shows it. Nothing is sent.
+- **Text PDFs only.** Scanned documents need OCR, which is not included. Lens
+  says so when a file has no text layer.
+- **One booking form.** The catalogue is the challenge's
+  `start-vienna-hackathon` form: three bookable products. Prices that were not
+  in the challenge material (apostille on a signature notarisation, express
+  shipping) are illustrative.
+- **The rule-based reader knows a limited set of document shapes**: powers of
+  attorney, NIE forms, FlexCo articles, affidavits, authorisations, in English
+  with some German and Spanish. Outside that it falls back to asking.
+- **The language-model path is tested with recorded answers**, not against a
+  live provider.
+- Lens gives no legal advice and does not promise that an authority will
+  accept a document.
 
-- The Joshua fixture is the polished happy path for the START HACK Vienna 2026
-  presentation.
-- Text-layer PDFs are extracted. Scanned-image OCR is not implemented.
-- DeepSeek inference is available when configured, but mock inference remains
-  the default so demos do not depend on API keys or network availability.
-- The LLM proposes extracted facts and evidence. Deterministic code still owns
-  product IDs, timeslot IDs, prices, and final payload construction.
-- Pricing and submission are mock-safe by default.
+## Background
 
-## Safety Notes
+The project started as a hackathon entry. That version walked a polished path
+over pre-written fixture data; this version replaced the fixtures with a
+pipeline that actually reads the documents. The commit history has the full
+story.
 
-- `_context/` is ignored and must stay out of public commits.
-- `.env`, `.env.*`, and `.env.local` are ignored; `.env.example` contains
-  placeholders only.
-- No API keys, Notarity credentials, or authorization headers should be logged.
-- Final submit is user-confirmed and mock by default.
+The sample documents are fictional and were written for this project.
+Notarity's name and logo belong to Notarity and are used here to show the
+prototype in the context it was built for.
+
+## License
+
+[MIT](LICENSE)

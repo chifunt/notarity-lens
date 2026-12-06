@@ -1,105 +1,106 @@
-import type { AppointmentPayload, InferredField } from "./types";
-
-const JOSHUA_NIE_APPLICATION_PRODUCT_ID = "UpEJ7raQEKQKFhWn12r2";
-const JOSHUA_NIE_PERSONAL_DATA_PRODUCT_ID = "xK5IkgPX1LTYdWLFzW8X";
-const ROBERT_POWER_OF_ATTORNEY_PRODUCT_ID = "ujwBkZleJLPEzByCnPCS";
-const ELIZABETH_FLEXCO_PRODUCT_ID = "S3N2zyJENFE0vTjrKTZn";
-
-const countryNames: Record<string, string> = {
-  AT: "Austria",
-  CA: "Canada",
-  DE: "Germany",
-  ES: "Spain",
-  GB: "United Kingdom",
-  IT: "Italy",
-  JP: "Japan",
-  LT: "Lithuania",
-  NL: "Netherlands",
-  US: "United States",
-};
-
-const productNames: Record<string, string> = {
-  [JOSHUA_NIE_APPLICATION_PRODUCT_ID]: "NIE number application",
-  [JOSHUA_NIE_PERSONAL_DATA_PRODUCT_ID]: "NIE Personal Data",
-  [ROBERT_POWER_OF_ATTORNEY_PRODUCT_ID]: "Signature notarisation",
-  [ELIZABETH_FLEXCO_PRODUCT_ID]: "FlexCo Incorporation",
-};
+import { DOCUMENT_KIND_LABELS, type DocumentKind } from "@notarity-lens/ai";
+import { countryName, parseAddress, productById, productByKey } from "@notarity-lens/shared";
+import type { AppointmentPayload, InferredField, LensFixture, Timeslot } from "./types";
 
 export function formatCountry(value: unknown) {
-  const code = String(value ?? "");
-  return countryNames[code] ?? code;
+  return typeof value === "string" && value ? countryName(value) : "Not known yet";
 }
 
 export function formatProductName(productId: string) {
-  return productNames[productId] ?? productId;
+  return productById(productId)?.title ?? productId;
 }
 
-export function formatProductSummary(payload: AppointmentPayload) {
-  return payload.products.map((product) => formatProductName(product.id)).join("; ");
-}
-
-export function formatFilesSummary(payload: AppointmentPayload) {
-  const files = payload.products.flatMap((product) => product.files);
-  return files.length ? files.join(", ") : "No files attached yet";
-}
-
-export function formatParticipantsSummary(payload: AppointmentPayload) {
-  const emails = payload.participants
-    .map((participant) => participant.email)
-    .filter(Boolean);
-  return emails.length ? emails.join(", ") : "No participants added";
-}
-
-export function formatProductFiles(files: string[]) {
-  return files.length ? files.join(", ") : "No files attached yet";
+export function formatProductKey(key: unknown) {
+  return typeof key === "string" && key ? (productByKey(key)?.title ?? key) : "Not chosen yet";
 }
 
 export function formatBooleanChoice(value: unknown) {
-  return value === true ? "Required" : value === false ? "Not needed" : "Not applicable";
+  return value === true ? "Yes, needed" : value === false ? "Not needed" : "Not decided";
 }
 
 export function formatFieldValue(field: InferredField) {
+  if (field.value === "" || field.value === undefined || field.value === null) return "Not provided";
   if (field.key === "countryOfUse") return formatCountry(field.value);
   if (typeof field.value === "boolean") return formatBooleanChoice(field.value);
-  if (field.key === "recommendedProduct") {
-    if (field.value === "nie_number_application") return "NIE number application";
-    if (field.value === "signature_notarisation") return "Signature notarisation";
-    return String(field.value);
-  }
-  if (field.key === "requiredCompanionDocument") {
-    return field.value === "nie_personal_data"
-      ? "NIE Personal Data"
-      : String(field.value);
+  if (field.key === "recommendedProduct" || field.key === "requiredCompanionDocument") {
+    return formatProductKey(field.value);
   }
   return String(field.value);
+}
+
+export function formatDocumentKind(kind: string | undefined) {
+  return DOCUMENT_KIND_LABELS[(kind ?? "other") as DocumentKind] ?? DOCUMENT_KIND_LABELS.other;
+}
+
+export function formatDocumentSize(size: number) {
+  if (size >= 1_000_000) return `${(size / 1_000_000).toFixed(1)} MB`;
+  if (size >= 1_000) return `${(size / 1_000).toFixed(1)} KB`;
+  return `${size} B`;
 }
 
 type AddressLike = {
   address?: unknown;
   city?: unknown;
   countryCode?: unknown;
-  firstName?: unknown;
-  lastName?: unknown;
   stateProvince?: unknown;
   zipCode?: unknown;
 };
 
 export function formatAddress(details: AddressLike | undefined) {
   if (!details) return "Not provided";
-  const name = [details.firstName, details.lastName].filter(Boolean).join(" ");
-  const location = [
+  return [
     details.address,
-    details.zipCode,
-    details.city,
+    [details.zipCode, details.city].filter(Boolean).join(" "),
     details.stateProvince,
-    formatCountry(details.countryCode),
-  ].filter(Boolean);
-  return [name, ...location].filter(Boolean).join(", ");
+    details.countryCode ? countryName(String(details.countryCode)) : undefined,
+  ]
+    .filter(Boolean)
+    .join(", ");
 }
 
-export function formatShippingSummary(payload: AppointmentPayload) {
-  if (!payload.hardCopy?.hardCopy) return "No hard copy shipment";
-  return payload.shippingDetails
-    ? `Hard copy to ${formatAddress(payload.shippingDetails)}`
-    : "Hard copy requested";
+/** Country of the address the person lives at, as far as it can be read. */
+export function homeCountry(fixture: LensFixture) {
+  return (
+    fixture.payload?.billingDetails.countryCode ??
+    parseAddress(fixture.inference.billingAddress?.value).countryCode
+  );
+}
+
+export function shippingCountry(fixture: LensFixture) {
+  if (fixture.inference.hardCopy?.value !== true) return undefined;
+  return (
+    fixture.payload?.shippingDetails?.countryCode ??
+    parseAddress(fixture.inference.shippingAddress?.value).countryCode
+  );
+}
+
+export function formatParticipants(payload: AppointmentPayload) {
+  return payload.participants.map((participant) => participant.email).join(", ");
+}
+
+export function slotDayKey(slot: Timeslot, timeZone: string) {
+  return new Intl.DateTimeFormat("en-CA", { timeZone, dateStyle: "short" }).format(
+    new Date(slot.startTime),
+  );
+}
+
+export function formatSlotDay(slot: Timeslot, timeZone: string) {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    weekday: "short",
+    day: "numeric",
+    month: "short",
+  }).format(new Date(slot.startTime));
+}
+
+export function formatSlotTime(slot: Timeslot, timeZone: string) {
+  return new Intl.DateTimeFormat("en-GB", {
+    timeZone,
+    hour: "2-digit",
+    minute: "2-digit",
+  }).format(new Date(slot.startTime));
+}
+
+export function formatSlot(slot: Timeslot, timeZone: string) {
+  return `${formatSlotDay(slot, timeZone)} at ${formatSlotTime(slot, timeZone)}`;
 }

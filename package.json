@@ -5,16 +5,27 @@
   "type": "module",
   "packageManager": "pnpm@11.3.0",
   "scripts": {
-    "dev": "pnpm --filter @notarity-lens/shared build && pnpm --filter @notarity-lens/notarity build && pnpm --filter @notarity-lens/ai build && concurrently \"pnpm --filter @notarity-lens/api dev\" \"pnpm --filter @notarity-lens/web dev\"",
-    "build": "pnpm -r --if-present build",
-    "typecheck": "pnpm -r --if-present typecheck",
-    "lint": "pnpm -r --if-present lint",
-    "test": "pnpm --filter @notarity-lens/shared build && pnpm --filter @notarity-lens/notarity build && pnpm --filter @notarity-lens/ai build && pnpm -r --if-present test",
-    "format": "prettier --write ."
+    "dev": "pnpm build:packages && VITE_API_BASE_URL=http://localhost:8787 concurrently \"pnpm --filter @notarity-lens/api dev\" \"pnpm --filter @notarity-lens/web dev\"",
+    "build": "pnpm build:packages && pnpm --filter @notarity-lens/api build && pnpm --filter @notarity-lens/web build",
+    "typecheck": "pnpm build:packages && pnpm -r --if-present typecheck",
+    "lint": "pnpm typecheck",
+    "test": "pnpm build:packages && pnpm -r --if-present test",
+    "format": "prettier --write .",
+    "build:packages": "pnpm --filter @notarity-lens/shared build && pnpm --filter @notarity-lens/notarity build && pnpm --filter @notarity-lens/ai build",
+    "dev:web": "pnpm build:packages && pnpm --filter @notarity-lens/web dev",
+    "read:pdf": "tsx scripts/read-pdf.ts",
+    "samples:build": "tsx scripts/build-samples.ts",
+    "test:e2e": "playwright test",
+    "demo:capture": "tsx scripts/capture-demo.ts",
+    "demo:gif": "ffmpeg -y -loglevel error -i docs/media/walkthrough.webm -vf \"fps=8,scale=800:-1:flags=lanczos,split[s0][s1];[s0]palettegen=max_colors=64[p];[s1][p]paletteuse=dither=none\" docs/media/walkthrough.gif"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "concurrently": "^9.2.1",
+    "pdfjs-dist": "^6.0.227",
+    "playwright-core": "^1.65.2",
     "prettier": "^3.7.3",
+    "tsx": "^4.22.4",
     "typescript": "^5.9.3",
     "vitest": "^4.0.15"
   }

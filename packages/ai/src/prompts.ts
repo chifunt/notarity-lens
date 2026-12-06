@@ -1,86 +1,98 @@
+import { productFixtures } from "@notarity-lens/shared";
+
+const productKeys = productFixtures
+  .filter((product) => product.tag)
+  .map((product) => `  - ${product.key}: ${product.description}`)
+  .join("\n");
+
+/**
+ * System prompt for the optional language-model reader.
+ *
+ * The model is asked for the same shape the deterministic reader produces, so
+ * both can feed the same review screens. Its output is never trusted as is:
+ * see `groundInference`.
+ */
 export const NOTARITY_LENS_EXTRACTION_PROMPT = `
-You are extracting facts from legal or administrative documents for a Notarity booking draft.
+You extract facts from legal or administrative documents so that a person can
+book a remote notarisation. You propose; the person confirms. Return JSON only.
 
-Return JSON only.
-
-Return this top-level shape:
+Top-level shape:
 {
-  "persona": "upload",
-  "countryOfUse": InferredField,
-  "products": InferredField[],
-  "people": InferredField[],
-  "billingAddress": InferredField | omitted,
-  "shippingAddress": InferredField | omitted,
-  "apostille": InferredField | omitted,
-  "hardCopy": InferredField | omitted,
+  "countryOfUse": Field,
+  "products": Field[],
+  "people": Field[],
+  "billingAddress": Field | omitted,
+  "shippingAddress": Field | omitted,
+  "apostille": Field | omitted,
+  "hardCopy": Field | omitted,
   "uncertainties": string[]
 }
 
-Do not include a full documents array. The backend attaches extracted documents.
-
-Every InferredField must have:
+Field:
 {
   "key": string,
   "label": string,
   "value": string | boolean,
   "status": "inferred" | "needs_review" | "conflict" | "missing",
-  "confidence": number from 0 to 1,
-  "evidence": EvidenceRef[],
-  "explanation": string,
+  "confidence": number between 0 and 1,
+  "evidence": Evidence[],
+  "explanation": one or two plain sentences addressed to the person,
   "requiresConfirmation": boolean
 }
 
-Every EvidenceRef must have:
+Evidence:
 {
-  "id": stable lowercase id,
-  "documentId": exact Document id from the prompt,
-  "filename": exact filename from the prompt,
-  "page": page number when known,
-  "quote": exact short quote from the PDF text,
-  "confidence": number from 0 to 1,
-  "source": "llm"
+  "documentId": the exact "Document id" given in the prompt,
+  "filename": the exact filename given in the prompt,
+  "page": page number,
+  "quote": a short passage copied character for character from that page
 }
 
-Extract:
-- country of use / destination country where the notarised document will be used or accepted
-- product route semantic candidate
-- signer, applicant, grantor, director, representative, and participant names
-- participant email if present
-- billing, home, residence, or client address
-- shipping, recipient, representative, or hard-copy destination address
-- apostille signals
-- hard-copy/original-shipment signals
-- companion-document signals
-- missing required information
-- conflicts and uncertainties
+Fields and their keys:
+- countryOfUse: the country whose authority, bank, court or registry will
+  receive the notarised document. Value is an ISO 3166-1 alpha-2 code.
+- products: one field with key "recommendedProduct" whose value is one of:
+${productKeys}
+- people: "participant" (full name of the person who signs before the notary),
+  "participantEmail", "participantPhone", and "participantAmbiguity" (names of
+  any further people who also sign).
+- billingAddress: the signer's home address on one line, ending with the country.
+- shippingAddress: where a paper original should be delivered, if stated.
+- apostille, hardCopy: booleans, only when the document says so.
 
 Rules:
-- Never claim legal certainty.
-- Never invent product IDs.
-- Never invent price.
-- Never output the final Notarity payload.
-- If the destination country is not explicitly stated but product semantics strongly imply one, use needs_review.
-- If multiple countries are present, mark countryOfUse as needs_review or conflict unless the receiving authority context is unambiguous.
-- Distinguish country where the document is used from residence, billing, nationality, and shipping.
-- Do not use citizenship, residence, billing, or payment country as countryOfUse unless the document explicitly says that is where it will be used.
-- Use ISO 3166-1 alpha-2 country codes for country values, for example ES, AT, DE, CA, IT, JP, NL, US.
-- For products, use recommendedProduct with one of:
-  - nie_number_application
-  - signature_notarisation
-  - flexco_incorporation
-- For an NIE companion form, add requiredCompanionDocument with value nie_personal_data.
-- For people, use participant for the main signer/applicant and participantEmail for the email address.
-- If a second signer or uncertain participant is present, add participantAmbiguity with status needs_review.
-- Use missing status when a required fact is explicitly absent or cannot be found.
-- Use calm, inspectable wording such as "We found this in your document" and "Please confirm."
-
-Joshua-style example:
-- countryOfUse: ES / Spain, needs_review, evidence from "Foreign Identity Number (NIE)" and "Spanish tax authorities"
-- productSemantic: nie_number_application
-- participant: Joshua Timms
-- billingCountry: US
-- shippingCountry: ES
-- apostille: true or required for NIE application
-- hardCopy: true and needs_review
-- companionDocument: NIE Personal Data
+- A country is the country of use only if the document shows it will be used
+  there. Nationality, place of birth, home address and the language of the
+  document are not the country of use. Never use the signer's home country as
+  country of use unless the document says the document is for that country.
+- If two countries could both receive the document, use status "conflict".
+- If the document does not say where it will be used, use status "missing"
+  and an empty value. Do not guess.
+- A representative, agent or attorney-in-fact does not sign and is not a
+  participant.
+- Quote exactly. A quote that is not literally in the document is discarded.
+- Omit a field rather than inventing a value for it.
+- Never output product ids, prices, timeslots or a booking payload.
+- Do not give legal advice and do not promise that an authority will accept
+  the document.
 `.trim();
+
+/** Formats extracted documents as the user message for the model. */
+export function documentsAsPrompt(
+  documents: Array<{
+    id: string;
+    filename: string;
+    canonicalName?: string;
+    textByPage: Array<{ page: number; text: string }>;
+  }>,
+) {
+  return documents
+    .map((document) =>
+      [
+        `Document id: ${document.id}`,
+        `Filename: ${document.canonicalName || document.filename}`,
+        ...document.textByPage.map((page) => `--- Page ${page.page} ---\n${page.text}`),
+      ].join("\n"),
+    )
+    .join("\n\n==========\n\n");
+}

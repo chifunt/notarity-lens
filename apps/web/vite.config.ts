@@ -4,6 +4,8 @@ import { fileURLToPath, URL } from "node:url";
 import { defineConfig } from "vite";
 
 export default defineConfig({
+  // Relative asset paths, so the build works from any folder on a static host.
+  base: "./",
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: {

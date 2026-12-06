@@ -1,347 +1,237 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import {
-  ArrowLeft,
-  ArrowRight,
-  CalendarDays,
-  ChevronDown,
-  HelpCircle,
-  Mail,
-} from "lucide-react";
+import { CalendarDays, Plus, Users, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { EditableInferenceFieldCard } from "@/features/lens/components/EditableInferenceFieldCard";
-import { StatusBadge } from "@/features/lens/components/StatusBadge";
-import { unresolvedConfirmationFields } from "@/features/lens/readiness";
+import { cn } from "@/lib/cn";
+import { formatSlot, formatSlotDay, formatSlotTime, slotDayKey } from "@/features/lens/display";
+import { fieldByKey } from "@/features/lens/edits";
 import { useLensStore } from "@/features/lens/store";
-import { RequireFixture, ScreenFrame } from "./shared";
-import { editableFieldsForKeys } from "./inferenceFieldSpecs";
+import type { Timeslot } from "@/features/lens/types";
+import { ContinueButton, FieldList, RequireFixture, ScreenFrame } from "./shared";
 
-const appointmentDates = [
-  { label: "Tue, Jun 09", value: "2026-06-09" },
-  { label: "Wed, Jun 10", value: "2026-06-10" },
-  { label: "Thu, Jun 11", value: "2026-06-11" },
-];
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Vienna";
 
-const appointmentTimes = [
-  { label: "09:00", value: "09:00" },
-  { label: "10:30", value: "10:30" },
-  { label: "14:00", value: "14:00" },
-  { label: "16:30", value: "16:30" },
-];
+function SlotPicker() {
+  const route = useLensStore((state) => state.route);
+  const timeslots = useLensStore((state) => state.timeslots);
+  const selected = useLensStore((state) => state.selectedSlot);
+  const loadTimeslots = useLensStore((state) => state.loadTimeslots);
+  const selectSlot = useLensStore((state) => state.selectSlot);
+  const [dayKey, setDayKey] = useState<string>();
 
-const timezoneOptions = ["Europe/Vienna", "UTC", "Europe/London"];
+  useEffect(() => {
+    void loadTimeslots();
+  }, [loadTimeslots, route?.timeslotLabel]);
 
-export function AppointmentScreen() {
-  const navigate = useNavigate();
-  const confirmPeople = useLensStore((state) => state.confirmPeople);
-  const confirmInferenceField = useLensStore((state) => state.confirmInferenceField);
-  const markInferenceFieldUnsure = useLensStore(
-    (state) => state.markInferenceFieldUnsure,
+  const days = useMemo(() => {
+    const byDay = new Map<string, Timeslot[]>();
+    for (const slot of timeslots) {
+      const key = slotDayKey(slot, localZone);
+      byDay.set(key, [...(byDay.get(key) ?? []), slot]);
+    }
+    return [...byDay.entries()];
+  }, [timeslots]);
+
+  const activeKey = dayKey ?? (selected ? slotDayKey(selected, localZone) : days[0]?.[0]);
+  const slots = days.find(([key]) => key === activeKey)?.[1] ?? [];
+
+  return (
+    <section className="lens-card-motion rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)]">
+      <div className="flex items-center gap-2">
+        <CalendarDays className="h-5 w-5 text-primary" aria-hidden="true" />
+        <h2 className="text-base font-semibold text-foreground">Appointment time</h2>
+      </div>
+      <p className="mt-1 text-sm text-muted-foreground">
+        Ten minutes by video call. Times are shown in your time zone ({localZone.replace("_", " ")}).
+      </p>
+
+      {!route?.timeslotLabel ? (
+        <p className="mt-4 text-sm text-muted-foreground">
+          Times appear once the country of use and the notarisation are known.
+        </p>
+      ) : !days.length ? (
+        <p className="mt-4 text-sm text-muted-foreground">Loading available times…</p>
+      ) : (
+        <>
+          <div role="tablist" aria-label="Day" className="mt-4 flex flex-wrap gap-2">
+            {days.map(([key, daySlots]) => (
+              <button
+                key={key}
+                type="button"
+                role="tab"
+                aria-selected={key === activeKey}
+                onClick={() => setDayKey(key)}
+                className={cn(
+                  "rounded-lg border px-3 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                  key === activeKey
+                    ? "border-primary bg-primary/10 text-foreground"
+                    : "border-border bg-card text-muted-foreground hover:border-primary/40",
+                )}
+              >
+                {daySlots[0] ? formatSlotDay(daySlots[0], localZone) : key}
+              </button>
+            ))}
+          </div>
+          <div className="mt-3 grid grid-cols-3 gap-2 sm:grid-cols-5" role="radiogroup" aria-label="Time">
+            {slots.map((slot) => {
+              const active = slot.id === selected?.id;
+              return (
+                <button
+                  key={slot.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={active}
+                  onClick={() => void selectSlot(active ? null : slot)}
+                  className={cn(
+                    "rounded-md border px-2 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+                    active
+                      ? "border-primary bg-primary text-primary-foreground"
+                      : "border-border bg-card text-foreground hover:border-primary/40 hover:bg-accent/20",
+                  )}
+                >
+                  {formatSlotTime(slot, localZone)}
+                </button>
+              );
+            })}
+          </div>
+        </>
+      )}
+    </section>
   );
-  const saveInferenceField = useLensStore((state) => state.saveInferenceField);
-  const appointmentSelection = useLensStore((state) => state.appointmentSelection);
-  const selectAppointmentSlot = useLensStore((state) => state.selectAppointmentSlot);
-  const [participantHelpOpen, setParticipantHelpOpen] = useState(false);
-  const selectedDateIndex = Math.max(
-    0,
-    appointmentDates.findIndex((date) => date.value === appointmentSelection.date),
-  );
-  const timezoneValues = timezoneOptions.includes(appointmentSelection.timezone)
-    ? timezoneOptions
-    : [appointmentSelection.timezone, ...timezoneOptions];
+}
 
-  const chooseDate = (date: (typeof appointmentDates)[number]) => {
-    selectAppointmentSlot({
-      ...appointmentSelection,
-      date: date.value,
-      dateLabel: date.label,
-    });
-  };
+function OtherSigners({ suggestion }: { suggestion?: string }) {
+  const emails = useLensStore((state) => state.additionalParticipants);
+  const setEmails = useLensStore((state) => state.setAdditionalParticipants);
+  const [draft, setDraft] = useState("");
+  const valid = EMAIL.test(draft.trim());
 
-  const chooseAdjacentDate = (offset: -1 | 1) => {
-    const nextDate = appointmentDates[selectedDateIndex + offset];
-    if (nextDate) chooseDate(nextDate);
+  const add = () => {
+    if (!valid) return;
+    void setEmails([...new Set([...emails, draft.trim()])]);
+    setDraft("");
   };
 
   return (
+    <section className="lens-card-motion rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)]">
+      <div className="flex items-center gap-2">
+        <Users className="h-5 w-5 text-primary" aria-hidden="true" />
+        <h2 className="text-base font-semibold text-foreground">Other people who sign</h2>
+      </div>
+      <p className="mt-1 text-sm leading-6 text-muted-foreground">
+        Everyone who signs the document joins the appointment and verifies their identity.
+        {suggestion ? ` Your document also names ${suggestion}.` : " Add them here if there are any."}
+      </p>
+      {emails.length ? (
+        <ul className="mt-3 grid gap-2">
+          {emails.map((email) => (
+            <li
+              key={email}
+              className="flex items-center justify-between gap-3 rounded-md border border-border bg-lens-surface-muted px-3 py-2 text-sm"
+            >
+              <span className="truncate text-foreground">{email}</span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={`Remove ${email}`}
+                onClick={() => void setEmails(emails.filter((item) => item !== email))}
+              >
+                <X className="h-4 w-4" aria-hidden="true" />
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : null}
+      <form
+        className="mt-3 flex flex-wrap gap-2"
+        onSubmit={(event) => {
+          event.preventDefault();
+          add();
+        }}
+      >
+        <label className="sr-only" htmlFor="other-signer-email">
+          Email of another signer
+        </label>
+        <input
+          id="other-signer-email"
+          type="email"
+          value={draft}
+          onChange={(event) => setDraft(event.currentTarget.value)}
+          placeholder={suggestion ? `Email of ${suggestion}` : "Email of another signer"}
+          className="min-h-10 min-w-0 flex-1 rounded-md border border-input bg-card px-3 py-2 text-sm text-foreground shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        />
+        <Button type="submit" variant="outline" disabled={!valid}>
+          <Plus className="h-4 w-4" aria-hidden="true" />
+          Add signer
+        </Button>
+      </form>
+    </section>
+  );
+}
+
+export function AppointmentScreen() {
+  const navigate = useNavigate();
+  const selected = useLensStore((state) => state.selectedSlot);
+  const confirmFields = useLensStore((state) => state.confirmFields);
+
+  return (
     <RequireFixture>
-      {(fixture) => (
-        <ScreenFrame sidebar={false}>
-          {(() => {
-            const payload = fixture.payload;
-            const participantEmails = payload
-              ? payload.participants.map((participant) => participant.email)
-              : fixture.inference.people
-                  .filter((field) => field.key === "participantEmail")
-                  .map((field) => String(field.value));
-            const editableParticipantFields = editableFieldsForKeys(fixture.inference, [
-              "participant",
-              "participantEmail",
-            ]);
-            const participantCount = participantEmails.length;
-            const participantUnresolved = unresolvedConfirmationFields(
-              fixture.inference,
-            ).filter((field) =>
-              fixture.inference.people.some(
-                (personField) => personField.key === field.key,
-              ),
-            );
-            const participantStatus = participantUnresolved.length
-              ? "needs_review"
-              : "confirmed";
-
-            return (
-              <div className="mx-auto max-w-6xl">
-                <div>
-                  <h1 className="text-3xl font-semibold text-foreground">
-                    Add participants and pick a time
-                  </h1>
-                  <p className="mt-2 max-w-4xl text-sm leading-6 text-muted-foreground">
-                    Everyone who signs needs to verify their identity. Then pick a date
-                    that suits you. Our partner notaries confirm the final time by email.
-                  </p>
-                </div>
-
-                <div className="mt-7 grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-                  <div className="grid min-w-0 gap-6">
-                    <section className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="min-w-0">
-                          <h2 className="text-xl font-semibold text-foreground">
-                            Participants
-                          </h2>
-                          <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                            Review the signer details and email addresses for everyone who
-                            needs to join the notary appointment.
-                          </p>
-                        </div>
-                        <StatusBadge status={participantStatus} />
-                      </div>
-
-                      <div className="mt-6 grid gap-3">
-                        <p className="text-sm font-medium text-muted-foreground">
-                          Participant details
-                        </p>
-                        {editableParticipantFields.map(({ field, spec }) => (
-                          <EditableInferenceFieldCard
-                            key={field.key}
-                            field={field}
-                            valueType={spec.valueType}
-                            addLabel={spec.addLabel}
-                            onConfirm={() => confirmInferenceField(field.key)}
-                            onUnsure={() => markInferenceFieldUnsure(field.key)}
-                            onSave={(value) =>
-                              saveInferenceField({ key: field.key, value })
-                            }
-                            onEvidenceSelect={() => navigate("/lens/evidence")}
-                          />
-                        ))}
-                      </div>
-
-                      <Button
-                        type="button"
-                        variant="ghost"
-                        size="sm"
-                        className="mt-4 text-primary"
-                        aria-controls="participant-help"
-                        aria-expanded={participantHelpOpen}
-                        onClick={() => setParticipantHelpOpen((open) => !open)}
-                      >
-                        <HelpCircle className="h-4 w-4" aria-hidden="true" />
-                        Who needs to join?
-                      </Button>
-                      {participantHelpOpen ? (
-                        <div
-                          id="participant-help"
-                          className="mt-3 rounded-lg border border-border bg-lens-surface-muted p-3 text-sm leading-6 text-muted-foreground"
-                        >
-                          <div className="flex items-start gap-2">
-                            <Mail
-                              className="mt-0.5 h-4 w-4 shrink-0 text-primary"
-                              aria-hidden="true"
-                            />
-                            <p className="min-w-0">
-                              This draft currently lists {participantCount} participant
-                              {participantCount === 1 ? "" : "s"}. Every signer must be
-                              listed and verify identity during the appointment.
-                            </p>
-                          </div>
-                        </div>
-                      ) : null}
-                    </section>
-
-                    <section className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)] sm:p-6">
-                      <div className="flex flex-wrap items-start justify-between gap-3">
-                        <div className="flex min-w-0 items-center gap-2">
-                          <CalendarDays
-                            className="h-5 w-5 text-primary"
-                            aria-hidden="true"
-                          />
-                          <h2 className="text-xl font-semibold text-foreground">
-                            Choose a date
-                          </h2>
-                        </div>
-                        <StatusBadge status="confirmed" />
-                      </div>
-
-                      <label className="mt-6 grid gap-3">
-                        <span className="text-sm font-medium text-muted-foreground">
-                          Time zone
-                        </span>
-                        <span className="relative">
-                          <select
-                            value={appointmentSelection.timezone}
-                            onChange={(event) =>
-                              selectAppointmentSlot({
-                                ...appointmentSelection,
-                                timezone: event.currentTarget.value,
-                              })
-                            }
-                            className="min-h-11 w-full appearance-none rounded-md border border-input bg-card px-3 py-2 pr-10 text-sm font-medium text-foreground shadow-[var(--shadow-card)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
-                          >
-                            {timezoneValues.map((timezone) => (
-                              <option key={timezone} value={timezone}>
-                                {timezone}
-                              </option>
-                            ))}
-                          </select>
-                          <ChevronDown
-                            className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
-                            aria-hidden="true"
-                          />
-                        </span>
-                      </label>
-
-                      <div className="mt-5 grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-3">
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          aria-label="Previous date"
-                          onClick={() => chooseAdjacentDate(-1)}
-                          disabled={selectedDateIndex === 0}
-                        >
-                          <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-                        </Button>
-                        <p className="min-w-0 text-center text-sm font-semibold text-foreground">
-                          Tue, Jun 09, 2026 - Thu, Jun 11, 2026
-                        </p>
-                        <Button
-                          type="button"
-                          variant="outline"
-                          size="icon"
-                          aria-label="Next date"
-                          onClick={() => chooseAdjacentDate(1)}
-                          disabled={selectedDateIndex === appointmentDates.length - 1}
-                        >
-                          <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                        </Button>
-                      </div>
-
-                      <div className="mt-5 grid gap-3 sm:grid-cols-3">
-                        {appointmentDates.map((date) => (
-                          <button
-                            key={date.value}
-                            type="button"
-                            aria-pressed={appointmentSelection.date === date.value}
-                            onClick={() => chooseDate(date)}
-                            className={`min-h-16 rounded-lg border p-4 text-center transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                              appointmentSelection.date === date.value
-                                ? "border-primary bg-primary/10"
-                                : "border-border bg-lens-surface-muted hover:border-primary/35"
-                            }`}
-                          >
-                            <span className="block break-words text-sm font-semibold text-foreground">
-                              {date.label}
-                            </span>
-                          </button>
-                        ))}
-                      </div>
-
-                      <div className="mt-6">
-                        <h3 className="text-base font-semibold text-foreground">
-                          Choose a time
-                        </h3>
-                        <div className="mt-3 grid gap-3 sm:grid-cols-4">
-                          {appointmentTimes.map((time) => (
-                            <button
-                              key={time.value}
-                              type="button"
-                              aria-pressed={appointmentSelection.time === time.value}
-                              onClick={() =>
-                                selectAppointmentSlot({
-                                  ...appointmentSelection,
-                                  time: time.value,
-                                })
-                              }
-                              className={`min-h-12 rounded-lg border px-3 py-2 text-center text-sm font-semibold transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary ${
-                                appointmentSelection.time === time.value
-                                  ? "border-primary bg-primary text-primary-foreground"
-                                  : "border-border bg-lens-surface-muted text-foreground hover:border-primary/35"
-                              }`}
-                            >
-                              {time.label}
-                            </button>
-                          ))}
-                        </div>
-                      </div>
-
-                      <div className="mt-5 rounded-lg border border-primary/20 bg-primary/5 p-3">
-                        <p className="text-xs font-medium uppercase text-muted-foreground">
-                          Selected appointment
-                        </p>
-                        <p className="mt-1 break-words text-sm font-semibold text-foreground">
-                          {appointmentSelection.dateLabel} at {appointmentSelection.time}{" "}
-                          <span className="font-normal text-muted-foreground">
-                            ({appointmentSelection.timezone})
-                          </span>
-                        </p>
-                        {payload?.timeslots[0] ? (
-                          <p className="mt-2 break-all text-xs text-muted-foreground">
-                            Draft timeslot ID: {payload.timeslots[0]}
-                          </p>
-                        ) : null}
-                      </div>
-
-                      <p className="mt-5 break-words text-sm leading-6 text-muted-foreground">
-                        Our partner notaries will confirm the final date and time of your
-                        appointment by email.
-                      </p>
-                    </section>
-                  </div>
-
-                  <aside className="grid content-start gap-4 text-sm leading-6 text-muted-foreground">
-                    <div className="rounded-xl border border-border bg-lens-surface-muted p-5">
-                      <p>
-                        Every person who signs on one or more documents has to verify
-                        their identity. Without verification, the signature cannot be
-                        notarised.
-                      </p>
-                    </div>
-                    <div className="rounded-xl border border-border bg-lens-surface-muted p-5">
-                      <p>
-                        Pick a date and time that suits you best. The selected option is
-                        held for review before the booking request is created.
-                      </p>
-                    </div>
-                    <Button
-                      type="button"
-                      className="w-full"
-                      onClick={() => {
-                        confirmPeople();
-                        navigate("/lens/review");
-                      }}
-                    >
-                      Continue
-                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                    </Button>
-                  </aside>
-                </div>
+      {(fixture) => {
+        const others = fieldByKey(fixture.inference, "participantAmbiguity");
+        return (
+          <ScreenFrame
+            receipt
+            railAction={
+              <>
+                <p className="mb-3 text-sm text-muted-foreground" data-testid="selected-slot">
+                  {selected ? formatSlot(selected, localZone) : "No time chosen yet"}
+                </p>
+                <ContinueButton
+                  disabled={!selected}
+                  onClick={() => {
+                    void confirmFields([
+                      "participant",
+                      "participantEmail",
+                      "participantPhone",
+                      "participantAmbiguity",
+                    ]);
+                    navigate("/lens/review");
+                  }}
+                >
+                  Review booking
+                </ContinueButton>
+              </>
+            }
+          >
+            <div className="mx-auto grid max-w-4xl gap-5">
+              <div>
+                <h1 className="text-3xl font-semibold text-foreground">Who joins, and when</h1>
+                <p className="mt-2 max-w-2xl text-sm leading-6 text-muted-foreground">
+                  The signer gets the invitation by email. Pick a time for the video appointment.
+                </p>
               </div>
-            );
-          })()}
-        </ScreenFrame>
-      )}
+              <section className="grid gap-3 md:grid-cols-2">
+                <FieldList
+                  fixture={fixture}
+                  keys={["participant", "participantEmail", "participantPhone"]}
+                  required={["participant", "participantEmail", "participantPhone"]}
+                  onEvidenceSelect={() => navigate("/lens/evidence")}
+                />
+              </section>
+              <OtherSigners
+                suggestion={
+                  others && typeof others.value === "string" && others.evidence.length
+                    ? others.value
+                    : undefined
+                }
+              />
+              <SlotPicker />
+            </div>
+          </ScreenFrame>
+        );
+      }}
     </RequireFixture>
   );
 }

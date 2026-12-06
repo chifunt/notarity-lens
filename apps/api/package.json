@@ -17,13 +17,13 @@
     "@notarity-lens/shared": "workspace:*",
     "hono": "^4.10.6",
     "openai": "^6.10.0",
-    "pdfjs-dist": "^6.0.227",
     "zod": "^4.2.1"
   },
   "devDependencies": {
     "@types/node": "^24.10.2",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3",
-    "vitest": "^4.0.15"
+    "vitest": "^4.0.15",
+    "pdfjs-dist": "^6.0.227"
   }
 }

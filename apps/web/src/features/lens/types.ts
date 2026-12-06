@@ -1,133 +1,63 @@
-export type FieldStatus =
-  | "inferred"
-  | "confirmed"
-  | "needs_review"
-  | "conflict"
-  | "missing"
-  | "edited"
-  | "not_applicable";
+import type {
+  AppointmentPayload,
+  DocumentFactExtraction,
+  ExtractedDocument as SharedExtractedDocument,
+  PriceLine,
+} from "@notarity-lens/shared";
+import type { GroundingReport } from "@notarity-lens/ai";
 
-export type EvidenceRef = {
-  id: string;
-  documentId: string;
-  filename: string;
-  page?: number;
-  quote: string;
-  confidence?: number;
-  source: string;
-};
+export type {
+  AppointmentPayload,
+  DocumentFactExtraction,
+  EvidenceRef,
+  FieldStatus,
+  InferredField,
+  PriceLine,
+  ProductFixture,
+  Timeslot,
+} from "@notarity-lens/shared";
 
-export type InferredField<T = unknown> = {
-  key: string;
-  label: string;
-  value: T;
-  status: FieldStatus;
-  confidence?: number;
-  evidence: EvidenceRef[];
-  explanation?: string;
-  requiresConfirmation: boolean;
-};
-
-export type ExtractedDocument = {
-  id: string;
-  filename: string;
-  canonicalName: string;
-  mimeType: string;
-  size: number;
-  textByPage: Array<{ page: number; text: string }>;
-  extractionStatus: string;
+/** A document in the browser: the extracted text plus where its PDF can be shown from. */
+export type ExtractedDocument = SharedExtractedDocument & {
   previewUrl?: string;
 };
 
-export type DocumentFactExtraction = {
-  persona?: string;
-  documents: ExtractedDocument[];
-  countryOfUse: InferredField<string>;
-  products: InferredField[];
-  people: InferredField[];
-  billingAddress?: InferredField<string>;
-  shippingAddress?: InferredField<string>;
-  hardCopy?: InferredField<boolean>;
-  apostille?: InferredField<boolean>;
-  uncertainties: string[];
-};
-
-export type PriceLine = {
-  name: string;
-  amount: number;
-  pricePerUnit: number;
-  net: number;
-  _product?: string;
-  identifier?: string | number;
-  pricingEnabled?: boolean;
-};
-
-export type AppointmentPayload = {
-  destinationCountry: string;
-  confirmedPrice?: number;
-  products: Array<{
-    id: string;
-    apostille: boolean | null;
-    files: string[];
-  }>;
-  participants: Array<{ email: string; client: boolean; supervisor: boolean }>;
-  timeslots: string[];
-  billingDetails: { countryCode: string; [key: string]: unknown };
-  shippingDetails?: { countryCode: string; [key: string]: unknown };
-  hardCopy: { hardCopy: boolean; expressShipping: boolean };
-  [key: string]: unknown;
-};
-
-export type AppointmentSelection = {
-  date: string;
-  dateLabel: string;
-  time: string;
-  timezone: string;
-};
-
-export type PersonaFixture = {
-  id: "joshua" | "robert" | "elizabeth" | "amara" | "noah" | "sofia" | "kenji" | "priya";
+/** One booking being prepared: a sample case or the person's own upload. */
+export type LensFixture = {
+  id: string;
   name: string;
   scenario: string;
   documents: ExtractedDocument[];
   inference: DocumentFactExtraction;
-  priceLines: PriceLine[];
-  payload: AppointmentPayload;
-};
-
-export type LensFixture = Omit<PersonaFixture, "id" | "payload" | "priceLines"> & {
-  id: PersonaFixture["id"] | "upload";
+  /** Present once every blocker is resolved. */
   payload?: AppointmentPayload;
-  priceLines?: PriceLine[];
 };
 
 export type PriceResponse = {
   lines: PriceLine[];
   confirmedPrice: number;
-  source: "mock" | "live" | "rule";
-};
-
-export type InferDocumentsResponse = {
-  inference: DocumentFactExtraction;
-  source: "mock" | "live" | "fallback" | "rule";
-  warning?: string;
-};
-
-export type DraftPayloadResponse = {
-  payload?: AppointmentPayload;
-  blockers: string[];
-  warnings: string[];
-};
-
-export type UploadDocumentsResponse = {
-  sessionId: string;
-  documents: ExtractedDocument[];
-  source: "fixture" | "upload";
+  /** "offline": the bundled price list; "live": Notarity's pricing endpoint. */
+  source: "offline" | "live";
 };
 
 export type SubmitResponse = {
   ok: boolean;
   id: string;
-  mode: "mock" | "live";
+  mode: "demo" | "live";
   payload: AppointmentPayload;
+};
+
+/** Who read the documents, shown in the header so the demo never overclaims. */
+export type ReaderInfo = {
+  kind: "rules" | "llm";
+  model?: string;
+  warning?: string;
+  grounding?: GroundingReport;
+};
+
+export type EngineInfo = {
+  /** Where the pipeline runs. */
+  runtime: "browser" | "api";
+  reader: ReaderInfo;
+  notarity: "offline" | "live";
 };

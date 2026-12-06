@@ -1,91 +1,82 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { ArrowRight } from "lucide-react";
-import { Button } from "@/components/ui/button";
-import { EditableInferenceFieldCard } from "@/features/lens/components/EditableInferenceFieldCard";
-import { PdfPreviewPanel } from "@/features/lens/components/PdfPreviewPanel";
-import { getFixturePdfUrl } from "@/features/lens/api";
-import { useLensStore } from "@/features/lens/store";
-import { DemoError, RequireFixture, ScreenFrame } from "./shared";
-import { editableEvidenceGroups } from "./inferenceFieldSpecs";
+import { EvidencePanel } from "@/features/lens/components/EvidencePanel";
+import type { EvidenceRef } from "@/features/lens/types";
+import { ContinueButton, FieldList, RequireFixture, ScreenFrame } from "./shared";
 
 export function EvidenceScreen() {
   const navigate = useNavigate();
-  const confirmEvidence = useLensStore((state) => state.confirmEvidence);
-  const confirmInferenceField = useLensStore((state) => state.confirmInferenceField);
-  const markInferenceFieldUnsure = useLensStore((state) => state.markInferenceFieldUnsure);
-  const saveInferenceField = useLensStore((state) => state.saveInferenceField);
-  const [activeEvidenceDocumentId, setActiveEvidenceDocumentId] = useState<string | undefined>();
-  const [activeEvidenceId, setActiveEvidenceId] = useState<string | undefined>();
+  const [active, setActive] = useState<EvidenceRef>();
 
   return (
     <RequireFixture>
-      {(fixture) => (
-        <ScreenFrame sidebar={false}>
-          <DemoError />
-          <div className="grid gap-6 xl:grid-cols-[minmax(24rem,0.95fr)_minmax(24rem,1fr)]">
-            <div className="xl:sticky xl:top-6 xl:self-start">
-              <PdfPreviewPanel
-                inference={fixture.inference}
-                documents={fixture.documents}
-                activeDocumentId={activeEvidenceDocumentId}
-                activeEvidenceId={activeEvidenceId}
-                onActiveDocumentChange={setActiveEvidenceDocumentId}
-                pdfUrlForDocument={(document) =>
-                  fixture.id === "upload"
-                    ? document.previewUrl
-                    : getFixturePdfUrl(fixture.id, document.id)
-                }
-              />
-            </div>
-            <section className="grid content-start gap-4">
-              <div className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)]">
-                <h1 className="text-3xl font-semibold text-foreground">
-                  Confirm the extracted details
-                </h1>
-                <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                  Review every field Lens found, edit anything that is wrong,
-                  and add required details that were not present in the PDFs.
-                </p>
+      {(fixture) => {
+        const groups = [
+          {
+            title: "Country and route",
+            keys: ["countryOfUse", "recommendedProduct", "requiredCompanionDocument", "apostille", "hardCopy"],
+            required: ["countryOfUse", "recommendedProduct"],
+          },
+          {
+            title: "People and addresses",
+            keys: [
+              "participant",
+              "participantAmbiguity",
+              "participantEmail",
+              "participantPhone",
+              "billingAddress",
+              "shippingAddress",
+            ],
+            required: ["participant", "participantEmail", "participantPhone", "billingAddress"],
+          },
+        ];
+
+        return (
+          <ScreenFrame>
+            <div className="grid gap-6 xl:grid-cols-[minmax(24rem,1fr)_minmax(24rem,1fr)]">
+              <div className="xl:sticky xl:top-6 xl:self-start">
+                <EvidencePanel
+                  inference={fixture.inference}
+                  documents={fixture.documents}
+                  activeDocumentId={active?.documentId}
+                  activeEvidenceId={active?.id}
+                  onDocumentChange={() => setActive(undefined)}
+                  onEvidenceSelect={setActive}
+                />
               </div>
-              {editableEvidenceGroups(fixture.inference).map((group) => (
-                <section key={group.title} className="grid gap-3">
-                  <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
-                    {group.title}
-                  </h2>
-                  {group.fields.map(({ field, spec }) => (
-                    <EditableInferenceFieldCard
-                      key={field.key}
-                      field={field}
-                      valueType={spec.valueType}
-                      addLabel={spec.addLabel}
-                      onConfirm={() => confirmInferenceField(field.key)}
-                      onUnsure={() => markInferenceFieldUnsure(field.key)}
-                      onSave={(value) => saveInferenceField({ key: field.key, value })}
-                      onEvidenceSelect={(evidence) => {
-                        setActiveEvidenceDocumentId(evidence.documentId);
-                        setActiveEvidenceId(evidence.id);
-                      }}
+
+              <div className="grid content-start gap-5">
+                <div className="rounded-xl border border-border bg-card p-5 shadow-[var(--shadow-card)]">
+                  <h1 className="text-3xl font-semibold text-foreground">Check what we read</h1>
+                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
+                    Each detail shows the passage it comes from. Select a quote to see it in the
+                    document. Correct anything that is wrong and add what the documents do not say.
+                  </p>
+                </div>
+
+                {groups.map((group) => (
+                  <section key={group.title} className="grid gap-3">
+                    <h2 className="text-sm font-semibold uppercase tracking-wide text-muted-foreground">
+                      {group.title}
+                    </h2>
+                    <FieldList
+                      fixture={fixture}
+                      keys={group.keys}
+                      required={group.required}
+                      activeEvidenceId={active?.id}
+                      onEvidenceSelect={setActive}
                     />
-                  ))}
-                </section>
-              ))}
-              <div className="flex justify-end">
-                <Button
-                  type="button"
-                  onClick={() => {
-                    confirmEvidence();
-                    navigate("/lens/country");
-                  }}
-                >
-                  Continue
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Button>
+                  </section>
+                ))}
+
+                <div className="rounded-xl border border-border bg-card p-4 shadow-[var(--shadow-card)]">
+                  <ContinueButton onClick={() => navigate("/lens/country")} />
+                </div>
               </div>
-            </section>
-          </div>
-        </ScreenFrame>
-      )}
+            </div>
+          </ScreenFrame>
+        );
+      }}
     </RequireFixture>
   );
 }
