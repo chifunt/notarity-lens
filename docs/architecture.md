@@ -97,7 +97,15 @@ The web app talks to a `Runtime` (`apps/web/src/features/lens/runtime.ts`):
   reading and Notarity staging for prices and timeslots.
 
 The app picks the API when `VITE_API_BASE_URL` is set and `/health` answers,
-and falls back to the browser runtime otherwise.
+and falls back to the browser runtime otherwise. When the API offers a model,
+the person can still choose the rules reader, and then the reading stays in
+the browser even though prices come from the API.
+
+The API has two entry points over one Hono app: `server.ts` for Node and
+`worker.ts` for Cloudflare Workers. The Worker adds the limits a public
+deployment needs. `/api/infer` never fails because of them: over a limit, or
+with more text than the model is given, it answers with the rule-based
+reading and says so.
 
 ## Showing evidence on the PDF
 

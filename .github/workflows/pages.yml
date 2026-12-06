@@ -1,7 +1,9 @@
 name: Deploy demo to GitHub Pages
 
-# Publishes the browser-only demo. It needs no server and no secrets: the
-# documents are read in the visitor's browser.
+# Publishes the demo. On its own it needs no server and no secrets: the
+# documents are read in the visitor's browser. With the repository variable
+# API_BASE_URL set to a deployed API (see apps/api/wrangler.jsonc), the demo
+# also offers the model reader, and falls back to the browser if the API is down.
 #
 # One-time setup: repository Settings -> Pages -> Source: "GitHub Actions".
 on:
@@ -31,6 +33,8 @@ jobs:
       - run: pnpm install --frozen-lockfile
       - run: pnpm build:packages
       - run: pnpm --filter @notarity-lens/web build
+        env:
+          VITE_API_BASE_URL: ${{ vars.API_BASE_URL }}
       - uses: actions/upload-pages-artifact@v3
         with:
           path: apps/web/dist

@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { extractPdfFiles } from "@notarity-lens/ai/testing";
 import { unresolvedFields } from "./edits";
 import { browserRuntime, useRuntimeForTests } from "./runtime";
+import { sampleCases } from "./samples";
 import { configureStoreForTests, useLensStore } from "./store";
 
 const samples = resolve(import.meta.dirname, "../../../public/samples");
@@ -30,11 +31,48 @@ describe("lens store: reading to booking, in the browser runtime", () => {
 
     expect(ok).toBe(true);
     expect(state().analysisStage).toBe("ready");
-    expect(state().engine).toMatchObject({ runtime: "browser", reader: { kind: "rules" } });
+    expect(state().engine).toMatchObject({
+      runtime: "browser",
+      reader: { kind: "rules" },
+    });
     expect(state().blockers).toEqual([]);
     expect(state().price).toMatchObject({ confirmedPrice: 580, source: "offline" });
     expect(state().fixture?.payload?.destinationCountry).toBe("ES");
     expect(state().route?.autoAddedProductIds).toHaveLength(1);
+  });
+
+  it("reads in the browser when the person chooses the rules, even with a model on offer", async () => {
+    const sent: unknown[] = [];
+    useRuntimeForTests({
+      ...browserRuntime,
+      engine: {
+        runtime: "api",
+        reader: { kind: "llm", model: "test-model" },
+        notarity: "offline",
+      },
+      infer: async (documents) => {
+        sent.push(documents);
+        return {
+          ...(await browserRuntime.infer(documents)),
+          reader: { kind: "llm", model: "test-model" },
+        };
+      },
+    });
+    configureStoreForTests({ extractor: fromSample("amara") });
+    const files = sampleCases.find((sample) => sample.id === "amara")!.files.map(file);
+
+    await state().connect();
+    expect(state().model).toBe("test-model");
+
+    state().setReaderChoice("rules");
+    await state().uploadDocuments(files);
+    expect(sent).toHaveLength(0);
+    expect(state().engine.reader.kind).toBe("rules");
+
+    state().setReaderChoice("model");
+    await state().uploadDocuments(files);
+    expect(sent).toHaveLength(1);
+    expect(state().engine.reader).toMatchObject({ kind: "llm", model: "test-model" });
   });
 
   it("will not create a booking until the person has confirmed and picked a time", async () => {
@@ -46,7 +84,9 @@ describe("lens store: reading to booking, in the browser runtime", () => {
 
     expect(await state().submitBooking()).toBe(false);
 
-    await state().confirmFields(unresolvedFields(state().fixture!.inference).map((item) => item.key));
+    await state().confirmFields(
+      unresolvedFields(state().fixture!.inference).map((item) => item.key),
+    );
     expect(await state().submitBooking()).toBe(false);
     expect(state().error).toContain("Choose an appointment time");
 
@@ -116,6 +156,11 @@ describe("lens store: reading to booking, in the browser runtime", () => {
     configureStoreForTests({ extractor: fromSample("amara") });
     await state().uploadDocuments([file("signature-specimen-amara-okafor.pdf")]);
     state().reset();
-    expect(state()).toMatchObject({ fixture: null, price: null, analysisStage: "idle", blockers: [] });
+    expect(state()).toMatchObject({
+      fixture: null,
+      price: null,
+      analysisStage: "idle",
+      blockers: [],
+    });
   });
 });

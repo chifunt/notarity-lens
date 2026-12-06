@@ -8,6 +8,8 @@
     "build": "tsc -p tsconfig.json",
     "typecheck": "tsc -p tsconfig.json --noEmit",
     "lint": "tsc -p tsconfig.json --noEmit",
+    "deploy": "pnpm -w build:packages && wrangler deploy",
+    "read:live": "tsx scripts/read-live.ts",
     "test": "vitest run --config vitest.config.ts --passWithNoTests"
   },
   "dependencies": {
@@ -23,6 +25,7 @@
     "@types/node": "^24.10.2",
     "tsx": "^4.21.0",
     "typescript": "^5.9.3",
-    "vitest": "^4.0.15"
+    "vitest": "^4.0.15",
+    "wrangler": "^4.171.0"
   }
 }

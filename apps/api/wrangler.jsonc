@@ -1,0 +1,26 @@
+// The public demo's API. Deploy with `pnpm --filter @notarity-lens/api run deploy`.
+// The model key is not here: set it once with `wrangler secret put LLM_API_KEY`.
+{
+  "name": "notarity-lens-api",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-11-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true,
+  "vars": {
+    "LLM_BASE_URL": "https://openrouter.ai/api/v1",
+    "LLM_MODEL": "deepseek/deepseek-v4.1-flash-1017",
+    "LLM_REQUEST_EXTRAS": "{\"reasoning\":{\"enabled\":false}}",
+    "WEB_ORIGINS": "https://chifunt.github.io",
+    "DAILY_MODEL_READS": "200",
+  },
+  // One counter per day, for the daily total of model reads.
+  "kv_namespaces": [{ "binding": "USAGE", "id": "c4ce40a2d685498189ec0aea989da47b" }],
+  // Reads per visitor per minute, counted per Cloudflare location.
+  "ratelimits": [
+    {
+      "name": "VISITOR_READS",
+      "namespace_id": "4301",
+      "simple": { "limit": 6, "period": 60 },
+    },
+  ],
+}

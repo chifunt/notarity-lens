@@ -14,3 +14,4 @@ test-results/
 .local/
 tmp/
 docs/media/*.webm
+.wrangler/

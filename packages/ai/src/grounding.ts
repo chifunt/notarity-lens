@@ -124,7 +124,8 @@ function groundField<T extends InferredField>(
       evidence,
       status: "needs_review",
       requiresConfirmation: true,
-      explanation: `${field.explanation ?? ""} The quoted text could not be found in your document, so please check this value yourself.`.trim(),
+      explanation:
+        `${field.explanation ?? ""} The quoted text could not be found in your document, so please check this value yourself.`.trim(),
     };
   }
   return { ...field, evidence };
@@ -147,7 +148,8 @@ export function groundInference(
   reader: ReadResult,
 ): { inference: DocumentFactExtraction; report: GroundingReport } {
   const report: GroundingReport = { grounded: 0, dropped: 0, downgraded: [], filled: [] };
-  const ground = <T extends InferredField>(field: T) => groundField(field, documents, report);
+  const ground = <T extends InferredField>(field: T) =>
+    groundField(field, documents, report);
   const fill = <T>(key: string, value: T | undefined, fallback: T | undefined) => {
     if (value !== undefined) return value;
     if (fallback !== undefined) report.filled.push(key);
@@ -158,11 +160,38 @@ export function groundInference(
   // not silently kept.
   let countryOfUse = ground(model.countryOfUse);
   const code =
-    typeof countryOfUse.value === "string" ? countryCodeFromText(countryOfUse.value) : undefined;
-  if (code) {
-    countryOfUse = { ...countryOfUse, value: code };
+    typeof countryOfUse.value === "string"
+      ? countryCodeFromText(countryOfUse.value)
+      : undefined;
+  const options = [
+    ...new Set(
+      (countryOfUse.options ?? []).flatMap((option) => countryCodeFromText(option) ?? []),
+    ),
+  ];
+  if (countryOfUse.status === "conflict" && options.length >= 2) {
+    // Two candidates the person can choose between.
+    countryOfUse = {
+      ...countryOfUse,
+      value: code && options.includes(code) ? code : options[0]!,
+      options,
+    };
+  } else if (
+    (!code || countryOfUse.status === "conflict") &&
+    reader.countryOfUse.status === "conflict"
+  ) {
+    // The model saw no single country or named no candidates; the reader
+    // found two receiving authorities, which is the more useful question.
+    report.filled.push("countryOfUse");
+    countryOfUse = reader.countryOfUse;
+  } else if (code) {
+    countryOfUse = { ...countryOfUse, value: code, options: undefined };
   } else if (countryOfUse.status !== "missing") {
-    countryOfUse = { ...countryOfUse, value: "", status: "missing", requiresConfirmation: true };
+    countryOfUse = {
+      ...countryOfUse,
+      value: "",
+      status: "missing",
+      requiresConfirmation: true,
+    };
   } else {
     countryOfUse = { ...countryOfUse, value: "" };
   }
@@ -171,10 +200,19 @@ export function groundInference(
   // Products: only keys that exist in the catalogue; the companion-document
   // rule is the reader's, because it depends on which files were uploaded.
   const modelProduct = model.products.find(
-    (field) => field.key === "recommendedProduct" && typeof field.value === "string" && productByKey(field.value),
+    (field) =>
+      field.key === "recommendedProduct" &&
+      typeof field.value === "string" &&
+      productByKey(field.value),
   );
-  const readerProduct = reader.products.find((field) => field.key === "recommendedProduct");
-  const product = fill("recommendedProduct", modelProduct && ground(modelProduct), readerProduct);
+  const readerProduct = reader.products.find(
+    (field) => field.key === "recommendedProduct",
+  );
+  const product = fill(
+    "recommendedProduct",
+    modelProduct && ground(modelProduct),
+    readerProduct,
+  );
   const companion =
     product?.value === "nie_number_application"
       ? reader.products.find((field) => field.key === "requiredCompanionDocument")
@@ -182,17 +220,27 @@ export function groundInference(
 
   const people: InferredField[] = [];
   for (const key of PEOPLE_KEYS) {
-    const fromModel = model.people.find((field) => field.key === key && field.value !== "");
+    const fromModel = model.people.find(
+      (field) => field.key === key && field.value !== "",
+    );
     const fromReader = reader.people.find((field) => field.key === key);
     const chosen = fill(key, fromModel && ground(fromModel), fromReader);
-    if (chosen) people.push(chosen);
+    if (!chosen) continue;
+    // The booking takes a phone number as digits with a leading plus.
+    people.push(
+      key === "participantPhone" && typeof chosen.value === "string"
+        ? { ...chosen, value: chosen.value.replace(/[^\d+]/g, "") }
+        : chosen,
+    );
   }
 
   const inference: DocumentFactExtraction = {
     persona: "upload",
     documents,
     countryOfUse: countryOfUse as InferredField<string>,
-    products: [product, companion].filter((field): field is InferredField => Boolean(field)),
+    products: [product, companion].filter((field): field is InferredField =>
+      Boolean(field),
+    ),
     people,
     billingAddress: fill(
       "billingAddress",
@@ -205,8 +253,14 @@ export function groundInference(
       reader.shippingAddress,
     ),
     hardCopy: fill("hardCopy", model.hardCopy && ground(model.hardCopy), reader.hardCopy),
-    apostille: fill("apostille", model.apostille && ground(model.apostille), reader.apostille),
-    uncertainties: [...new Set([...(model.uncertainties ?? []), ...reader.uncertainties])],
+    apostille: fill(
+      "apostille",
+      model.apostille && ground(model.apostille),
+      reader.apostille,
+    ),
+    uncertainties: [
+      ...new Set([...(model.uncertainties ?? []), ...reader.uncertainties]),
+    ],
     documentKinds: reader.documentKinds,
   };
 

@@ -25,18 +25,21 @@ type ReaderInfo = {
 export type ReadResponse = { inference: DocumentFactExtraction; reader: ReaderInfo };
 
 /** Asks the model for its answer; injectable so tests need no network. */
-export type ModelCall = (input: { system: string; user: string; model: string }) => Promise<string>;
+export type ModelCall = (input: {
+  system: string;
+  user: string;
+  model: string;
+}) => Promise<string>;
 
 // What a model returns is loose: every part is optional and coerced here,
 // then checked against the documents by `groundInference`.
-const ModelEvidence = z
-  .object({
-    documentId: z.string().optional(),
-    filename: z.string().optional(),
-    page: z.number().int().positive().optional().catch(undefined),
-    quote: z.string().catch(""),
-    confidence: z.number().min(0).max(1).optional().catch(undefined),
-  });
+const ModelEvidence = z.object({
+  documentId: z.string().optional(),
+  filename: z.string().optional(),
+  page: z.number().int().positive().optional().catch(undefined),
+  quote: z.string().catch(""),
+  confidence: z.number().min(0).max(1).optional().catch(undefined),
+});
 
 const ModelField = z.object({
   key: z.string(),
@@ -47,6 +50,7 @@ const ModelField = z.object({
   evidence: z.array(ModelEvidence).catch([]),
   explanation: z.string().optional(),
   requiresConfirmation: z.boolean().optional(),
+  options: z.array(z.string()).optional().catch(undefined),
 });
 
 const optionalField = z.preprocess((value) => value ?? undefined, ModelField.optional());
@@ -88,6 +92,7 @@ function toField(
     confidence: field.confidence,
     explanation: field.explanation,
     requiresConfirmation: field.requiresConfirmation ?? field.status !== "inferred",
+    options: field.options,
     evidence: field.evidence.map((item, index) => ({
       id: `llm-${field.key || key}-${index + 1}`,
       documentId: item.documentId ?? documents[0]?.id ?? "",
@@ -101,11 +106,18 @@ function toField(
 }
 
 function openAiCall(config: NonNullable<ApiConfig["llm"]>): ModelCall {
-  const client = new OpenAI({ apiKey: config.apiKey, baseURL: config.baseUrl });
+  const client = new OpenAI({
+    apiKey: config.apiKey,
+    baseURL: config.baseUrl,
+    timeout: 45_000,
+    maxRetries: 1,
+  });
   return async ({ system, user, model }) => {
     const completion = await client.chat.completions.create({
       model,
       temperature: 0,
+      max_tokens: 4000,
+      ...config.extras,
       response_format: { type: "json_object" },
       messages: [
         { role: "system", content: system },
@@ -133,7 +145,9 @@ export async function readWithConfig(
   call?: ModelCall,
 ): Promise<ReadResponse> {
   const rules = readDocuments(documents);
-  const readable = documents.some((document) => document.textByPage.some((page) => page.text.trim()));
+  const readable = documents.some((document) =>
+    document.textByPage.some((page) => page.text.trim()),
+  );
   if (!config.llm || !readable) return { inference: rules, reader: { kind: "rules" } };
 
   try {
@@ -146,8 +160,12 @@ export async function readWithConfig(
     const model: DocumentFactExtraction = {
       documents,
       countryOfUse: toField(output.countryOfUse, "countryOfUse", documents)!,
-      products: output.products.flatMap((field) => toField(field, field.key, documents) ?? []),
-      people: output.people.flatMap((field) => toField(field, field.key, documents) ?? []),
+      products: output.products.flatMap(
+        (field) => toField(field, field.key, documents) ?? [],
+      ),
+      people: output.people.flatMap(
+        (field) => toField(field, field.key, documents) ?? [],
+      ),
       billingAddress: toField(output.billingAddress, "billingAddress", documents),
       shippingAddress: toField(output.shippingAddress, "shippingAddress", documents),
       apostille: toField(output.apostille, "apostille", documents),
@@ -167,7 +185,10 @@ export async function readWithConfig(
       },
     };
   } catch (cause) {
-    const reason = cause instanceof Error ? cause.message.replace(/\s+/g, " ").slice(0, 160) : "unknown error";
+    const reason =
+      cause instanceof Error
+        ? cause.message.replace(/\s+/g, " ").slice(0, 160)
+        : "unknown error";
     return {
       inference: rules,
       reader: {

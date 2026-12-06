@@ -5,7 +5,10 @@ import {
   priceLinesForPayload,
   submissionProblems,
 } from "@notarity-lens/notarity";
-import type { DocumentFactExtraction, ExtractedDocument as SharedDocument } from "@notarity-lens/shared";
+import type {
+  DocumentFactExtraction,
+  ExtractedDocument as SharedDocument,
+} from "@notarity-lens/shared";
 import type {
   AppointmentPayload,
   EngineInfo,
@@ -22,14 +25,17 @@ import type {
  *
  * - **browser**: everything happens on the device. The deterministic reader
  *   reads the PDFs, the bundled price list and calendar stand in for
- *   Notarity, and a booking is a demo booking. This is what the hosted demo
- *   uses: no server, no key, and the documents never leave the browser.
+ *   Notarity, and a booking is a demo booking. The documents never leave the
+ *   browser. This is also what the app falls back to without an API.
  * - **api**: the Hono API does the reading (optionally with a language
  *   model), pricing, timeslots and submit, and can talk to Notarity staging.
+ *   The hosted demo uses it for the model reader.
  */
 export type Runtime = {
   engine: EngineInfo;
-  infer(documents: SharedDocument[]): Promise<{ inference: DocumentFactExtraction; reader: ReaderInfo }>;
+  infer(
+    documents: SharedDocument[],
+  ): Promise<{ inference: DocumentFactExtraction; reader: ReaderInfo }>;
   price(payload: AppointmentPayload): Promise<PriceResponse>;
   timeslots(timeslotLabel: string): Promise<Timeslot[]>;
   submit(payload: AppointmentPayload, filenames: string[]): Promise<SubmitResponse>;
@@ -115,7 +121,7 @@ export function resolveRuntime(): Promise<Runtime> {
     if (!base) return browserRuntime;
     try {
       const health = await request<Health>(base, "/health", {
-        signal: AbortSignal.timeout(1500),
+        signal: AbortSignal.timeout(2500),
       });
       return health.ok ? apiRuntime(base, health) : browserRuntime;
     } catch {

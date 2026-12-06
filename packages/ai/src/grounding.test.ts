@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { DocumentFactExtraction, ExtractedDocument, InferredField } from "@notarity-lens/shared";
+import type {
+  DocumentFactExtraction,
+  ExtractedDocument,
+  InferredField,
+} from "@notarity-lens/shared";
 import { groundInference, locateQuote } from "./grounding.js";
 import { readDocuments } from "./reader/reader.js";
 
@@ -23,25 +27,43 @@ const documents: ExtractedDocument[] = [
   },
 ];
 
-function field(key: string, value: unknown, quote: string | undefined, extra: Partial<InferredField> = {}) {
+function field(
+  key: string,
+  value: unknown,
+  quote: string | undefined,
+  extra: Partial<InferredField> = {},
+) {
   return {
     key,
     label: key,
     value,
     status: "inferred",
     evidence: quote
-      ? [{ id: `${key}-1`, documentId: "doc-1", filename: "poa.pdf", page: 1, quote, source: "llm" }]
+      ? [
+          {
+            id: `${key}-1`,
+            documentId: "doc-1",
+            filename: "poa.pdf",
+            page: 1,
+            quote,
+            source: "llm",
+          },
+        ]
       : [],
     requiresConfirmation: false,
     ...extra,
   } as InferredField;
 }
 
-function modelOutput(overrides: Partial<DocumentFactExtraction> = {}): DocumentFactExtraction {
+function modelOutput(
+  overrides: Partial<DocumentFactExtraction> = {},
+): DocumentFactExtraction {
   return {
     documents,
     countryOfUse: field("countryOfUse", "Spain", "Spanish tax authorities"),
-    products: [field("recommendedProduct", "nie_number_application", "Foreign Identity Number")],
+    products: [
+      field("recommendedProduct", "nie_number_application", "Foreign Identity Number"),
+    ],
     people: [field("participant", "Joshua Timms", "Joshua Timms")],
     uncertainties: [],
     ...overrides,
@@ -76,7 +98,9 @@ describe("groundInference", () => {
 
   it("drops an invented quote and sends the field back for review", () => {
     const { inference, report } = groundInference(
-      modelOutput({ people: [field("participant", "John Smith", "Applicant: John Smith")] }),
+      modelOutput({
+        people: [field("participant", "John Smith", "Applicant: John Smith")],
+      }),
       documents,
       reader,
     );
@@ -92,14 +116,18 @@ describe("groundInference", () => {
     expect(inference.people.find((item) => item.key === "participantEmail")?.value).toBe(
       "joshua@example.com",
     );
-    expect(inference.billingAddress?.value).toBe("350 5th Avenue, New York, NY 10118, USA");
+    expect(inference.billingAddress?.value).toBe(
+      "350 5th Avenue, New York, NY 10118, USA",
+    );
     expect(report.filled).toContain("participantEmail");
     expect(report.filled).toContain("billingAddress");
   });
 
   it("refuses a product the catalogue does not have", () => {
     const { inference } = groundInference(
-      modelOutput({ products: [field("recommendedProduct", "apostille_express_deluxe", "NIE")] }),
+      modelOutput({
+        products: [field("recommendedProduct", "apostille_express_deluxe", "NIE")],
+      }),
       documents,
       reader,
     );
@@ -108,11 +136,65 @@ describe("groundInference", () => {
 
   it("does not keep a country it cannot resolve", () => {
     const { inference } = groundInference(
-      modelOutput({ countryOfUse: field("countryOfUse", "the European Union", "Spanish") }),
+      modelOutput({
+        countryOfUse: field("countryOfUse", "the European Union", "Spanish"),
+      }),
       documents,
       reader,
     );
     expect(inference.countryOfUse.status).toBe("missing");
     expect(inference.countryOfUse.value).toBe("");
+  });
+
+  it("keeps a conflict as a choice between the candidates the model named", () => {
+    const { inference } = groundInference(
+      modelOutput({
+        countryOfUse: field("countryOfUse", "Italy", "Spanish tax authorities", {
+          status: "conflict",
+          options: ["Spain", "IT", "Atlantis"],
+        }),
+      }),
+      documents,
+      reader,
+    );
+    expect(inference.countryOfUse).toMatchObject({
+      value: "IT",
+      status: "conflict",
+      options: ["ES", "IT"],
+    });
+  });
+
+  it("asks the reader's two-country question when the model names no country", () => {
+    const conflict = {
+      ...reader.countryOfUse,
+      value: "ES",
+      status: "conflict" as const,
+      options: ["ES", "IT"],
+    };
+    const { inference, report } = groundInference(
+      modelOutput({
+        countryOfUse: field("countryOfUse", "", undefined, { status: "missing" }),
+      }),
+      documents,
+      { ...reader, countryOfUse: conflict },
+    );
+    expect(inference.countryOfUse).toMatchObject({
+      status: "conflict",
+      options: ["ES", "IT"],
+    });
+    expect(report.filled).toContain("countryOfUse");
+  });
+
+  it("writes a phone number the way the booking takes it", () => {
+    const { inference } = groundInference(
+      modelOutput({
+        people: [field("participantPhone", "+1 (212) 555-0174", undefined)],
+      }),
+      documents,
+      reader,
+    );
+    expect(inference.people.find((item) => item.key === "participantPhone")?.value).toBe(
+      "+12125550174",
+    );
   });
 });

@@ -1,6 +1,10 @@
 import { create } from "zustand";
 import { createJSONStorage, persist } from "zustand/middleware";
-import { buildDraft, type BookingRoute, type DraftBlocker } from "@notarity-lens/notarity";
+import {
+  buildDraft,
+  type BookingRoute,
+  type DraftBlocker,
+} from "@notarity-lens/notarity";
 import { applyEdit, setStatus, unresolvedFields, type FieldEdit } from "./edits";
 import { browserRuntime, resolveRuntime } from "./runtime";
 import { sampleCases, sampleFileUrl } from "./samples";
@@ -14,7 +18,13 @@ import type {
   Timeslot,
 } from "./types";
 
-export type AnalysisStage = "idle" | "reading" | "inferring" | "drafting" | "pricing" | "ready";
+export type AnalysisStage =
+  | "idle"
+  | "reading"
+  | "inferring"
+  | "drafting"
+  | "pricing"
+  | "ready";
 
 type Extractor = (
   files: File[],
@@ -24,6 +34,10 @@ type Extractor = (
 type LensStore = {
   fixture: LensFixture | null;
   engine: EngineInfo;
+  /** The model the API offers, once known. Without one there is nothing to choose. */
+  model: string | null;
+  /** With "rules" the documents are read in the browser even when a model is available. */
+  readerChoice: "model" | "rules";
   blockers: DraftBlocker[];
   warnings: string[];
   route: BookingRoute | null;
@@ -36,6 +50,9 @@ type LensStore = {
   loading: boolean;
   error: string | null;
 
+  /** Finds out whether a model is available, before anything is read. */
+  connect: () => Promise<void>;
+  setReaderChoice: (choice: "model" | "rules") => void;
   loadSample: (sampleId: string) => Promise<boolean>;
   uploadDocuments: (files: File[]) => Promise<boolean>;
   saveField: (edit: FieldEdit) => Promise<void>;
@@ -79,14 +96,20 @@ function releaseObjectUrls() {
   objectUrls.clear();
 }
 
-async function extract(files: File[], previewUrlFor?: (file: File) => string | undefined) {
+async function extract(
+  files: File[],
+  previewUrlFor?: (file: File) => string | undefined,
+) {
   // pdf.js needs a browser, so it is loaded only when documents are read.
   extractor ??= (await import("./pdf")).extractFiles;
   return extractor(files, previewUrlFor);
 }
 
 /** For tests: replace PDF extraction and skip the stage pauses. */
-export function configureStoreForTests(options: { extractor?: Extractor; stageDelayMs?: number }) {
+export function configureStoreForTests(options: {
+  extractor?: Extractor;
+  stageDelayMs?: number;
+}) {
   extractor = options.extractor;
   stageDelayMs = options.stageDelayMs ?? 0;
 }
@@ -117,7 +140,8 @@ export const useLensStore = create<LensStore>()(
             price = await runtime.price(draft.payload);
             draft.payload.confirmedPrice = price.confirmedPrice;
           } catch (cause) {
-            error = `The price could not be loaded. ${cause instanceof Error ? cause.message : ""}`.trim();
+            error =
+              `The price could not be loaded. ${cause instanceof Error ? cause.message : ""}`.trim();
           }
         }
         if (refreshId !== activeRefresh) return;
@@ -135,12 +159,16 @@ export const useLensStore = create<LensStore>()(
           // Slots belong to a timeslot label; a new route needs new slots.
           ...(labelChanged ? { timeslots: [], selectedSlot: null } : {}),
         });
-        if (labelChanged && get().selectedSlot === null && state.selectedSlot) await refresh();
+        if (labelChanged && get().selectedSlot === null && state.selectedSlot)
+          await refresh();
       };
 
       const run = async (
         input: { id: string; name: string; scenario: string },
-        loadFiles: () => Promise<{ files: File[]; previewUrlFor?: (file: File) => string | undefined }>,
+        loadFiles: () => Promise<{
+          files: File[];
+          previewUrlFor?: (file: File) => string | undefined;
+        }>,
       ) => {
         const runId = (activeRun += 1);
         const current = () => runId === activeRun;
@@ -160,8 +188,11 @@ export const useLensStore = create<LensStore>()(
           }
           set({ engine: runtime.engine, analysisStage: "inferring" });
 
+          // The text leaves the browser only for a model the person chose.
+          const viaModel = get().readerChoice === "model" && runtime.engine.reader.kind === "llm";
+          const { infer } = viaModel ? runtime : browserRuntime;
           const [{ inference, reader }] = await Promise.all([
-            runtime.infer(documents.map(({ previewUrl: _previewUrl, ...document }) => document)),
+            infer(documents.map(({ previewUrl: _previewUrl, ...document }) => document)),
             pause(),
           ]);
           if (!current()) return false;
@@ -185,7 +216,10 @@ export const useLensStore = create<LensStore>()(
             set({
               ...empty,
               engine: get().engine,
-              error: cause instanceof Error ? cause.message : "The documents could not be read.",
+              error:
+                cause instanceof Error
+                  ? cause.message
+                  : "The documents could not be read.",
             });
           }
           return false;
@@ -202,6 +236,17 @@ export const useLensStore = create<LensStore>()(
       return {
         ...empty,
         engine: browserRuntime.engine,
+        model: null,
+        readerChoice: "model",
+
+        connect: async () => {
+          const { reader } = (await resolveRuntime()).engine;
+          set({
+            model: reader.kind === "llm" ? (reader.model ?? "A language model") : null,
+          });
+        },
+
+        setReaderChoice: (readerChoice) => set({ readerChoice }),
 
         loadSample: (sampleId) => {
           const sample = sampleCases.find((item) => item.id === sampleId);
@@ -209,19 +254,27 @@ export const useLensStore = create<LensStore>()(
             set({ error: "That sample does not exist." });
             return Promise.resolve(false);
           }
-          return run({ id: sample.id, name: sample.name, scenario: sample.scenario }, async () => {
-            const urls = new Map<string, string>();
-            const files = await Promise.all(
-              sample.files.map(async (filename) => {
-                const url = sampleFileUrl(sample.id, filename);
-                const response = await fetch(url);
-                if (!response.ok) throw new Error(`The sample document ${filename} could not be loaded.`);
-                urls.set(filename, url);
-                return new File([await response.blob()], filename, { type: "application/pdf" });
-              }),
-            );
-            return { files, previewUrlFor: (file) => urls.get(file.name) };
-          });
+          return run(
+            { id: sample.id, name: sample.name, scenario: sample.scenario },
+            async () => {
+              const urls = new Map<string, string>();
+              const files = await Promise.all(
+                sample.files.map(async (filename) => {
+                  const url = sampleFileUrl(sample.id, filename);
+                  const response = await fetch(url);
+                  if (!response.ok)
+                    throw new Error(
+                      `The sample document ${filename} could not be loaded.`,
+                    );
+                  urls.set(filename, url);
+                  return new File([await response.blob()], filename, {
+                    type: "application/pdf",
+                  });
+                }),
+              );
+              return { files, previewUrlFor: (file) => urls.get(file.name) };
+            },
+          );
         },
 
         uploadDocuments: (files) => {
@@ -235,7 +288,10 @@ export const useLensStore = create<LensStore>()(
             async () => ({
               files,
               previewUrlFor: (file) => {
-                if (typeof URL === "undefined" || typeof URL.createObjectURL !== "function") {
+                if (
+                  typeof URL === "undefined" ||
+                  typeof URL.createObjectURL !== "function"
+                ) {
                   return undefined;
                 }
                 const url = URL.createObjectURL(file);
@@ -247,7 +303,10 @@ export const useLensStore = create<LensStore>()(
         },
 
         saveField: (edit) =>
-          change((fixture) => ({ ...fixture, inference: applyEdit(fixture.inference, edit) })),
+          change((fixture) => ({
+            ...fixture,
+            inference: applyEdit(fixture.inference, edit),
+          })),
 
         confirmFields: (keys) =>
           change((fixture) => ({
@@ -265,7 +324,8 @@ export const useLensStore = create<LensStore>()(
             if (get().route?.timeslotLabel === label) set({ timeslots });
           } catch (cause) {
             set({
-              error: `Appointment times could not be loaded. ${cause instanceof Error ? cause.message : ""}`.trim(),
+              error:
+                `Appointment times could not be loaded. ${cause instanceof Error ? cause.message : ""}`.trim(),
             });
           }
         },
@@ -282,7 +342,11 @@ export const useLensStore = create<LensStore>()(
 
         submitBooking: async () => {
           const { fixture, blockers } = get();
-          if (!fixture?.payload || blockers.length || unresolvedFields(fixture.inference).length) {
+          if (
+            !fixture?.payload ||
+            blockers.length ||
+            unresolvedFields(fixture.inference).length
+          ) {
             set({ error: "Some details still need your attention." });
             return false;
           }
@@ -297,7 +361,10 @@ export const useLensStore = create<LensStore>()(
             return true;
           } catch (cause) {
             set({
-              error: cause instanceof Error ? cause.message : "The booking could not be created.",
+              error:
+                cause instanceof Error
+                  ? cause.message
+                  : "The booking could not be created.",
               loading: false,
             });
             return false;
@@ -316,8 +383,9 @@ export const useLensStore = create<LensStore>()(
       name: "notarity-lens-draft-v3",
       storage: createJSONStorage(() => sessionStorage),
       // Only a finished reading survives a reload; a run in progress restarts.
-      partialize: (state) =>
-        state.analysisStage === "ready" && state.fixture
+      partialize: (state) => ({
+        readerChoice: state.readerChoice,
+        ...(state.analysisStage === "ready" && state.fixture
           ? {
               fixture: state.fixture,
               engine: state.engine,
@@ -331,7 +399,8 @@ export const useLensStore = create<LensStore>()(
               submitResult: state.submitResult,
               analysisStage: state.analysisStage,
             }
-          : {},
+          : {}),
+      }),
     },
   ),
 );

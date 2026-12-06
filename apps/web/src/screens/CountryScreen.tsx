@@ -1,5 +1,6 @@
 import { Home, Truck } from "lucide-react";
 import { Facts } from "@/features/lens/components/Facts";
+import { ReaderNote } from "@/features/lens/components/ReaderNote";
 import { formatCountry, homeCountry, shippingCountry } from "@/features/lens/display";
 import type { LensFixture } from "@/features/lens/types";
 import { StepLayout } from "./StepLayout";
@@ -12,8 +13,17 @@ function OtherCountries({ fixture }: { fixture: LensFixture }) {
   const home = homeCountry(fixture);
   const shipping = shippingCountry(fixture);
   const rows = [
-    home ? { icon: Home, role: "You live in", country: home, note: "Billing only" } : undefined,
-    shipping ? { icon: Truck, role: "The hard copy is sent to", country: shipping, note: "Delivery only" } : undefined,
+    home
+      ? { icon: Home, role: "You live in", country: home, note: "Billing only" }
+      : undefined,
+    shipping
+      ? {
+          icon: Truck,
+          role: "The hard copy is sent to",
+          country: shipping,
+          note: "Delivery only",
+        }
+      : undefined,
   ].filter((row) => row !== undefined);
   if (!rows.length) return null;
 
@@ -25,10 +35,15 @@ function OtherCountries({ fixture }: { fixture: LensFixture }) {
       <dl className="mt-2 divide-y divide-border rounded-xl border border-border bg-card">
         {rows.map((row) => (
           <div key={row.role} className="flex items-center gap-3 px-4 py-3 sm:px-5">
-            <row.icon className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            <row.icon
+              className="h-4 w-4 shrink-0 text-muted-foreground"
+              aria-hidden="true"
+            />
             <dt className="text-sm text-muted-foreground">{row.role}</dt>
             <dd className="flex flex-1 items-baseline justify-between gap-3">
-              <span className="text-sm font-semibold text-foreground">{formatCountry(row.country)}</span>
+              <span className="text-sm font-semibold text-foreground">
+                {formatCountry(row.country)}
+              </span>
               <span className="text-xs text-muted-foreground">{row.note}</span>
             </dd>
           </div>
@@ -55,6 +70,7 @@ export function CountryScreen() {
         <>
           <Facts fixture={fixture} keys={["countryOfUse"]} required={["countryOfUse"]} />
           <OtherCountries fixture={fixture} />
+          <ReaderNote />
         </>
       )}
     </StepLayout>

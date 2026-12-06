@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent } from "react";
+import { useEffect, useRef, useState, type DragEvent } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowRight, FileText, Loader2, Upload, X } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,7 +9,8 @@ import { useLensStore, type AnalysisStage } from "@/features/lens/store";
 import { ErrorBanner } from "./StepLayout";
 
 const keyOf = (file: File) => `${file.name}:${file.size}:${file.lastModified}`;
-const isPdf = (file: File) => file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
+const isPdf = (file: File) =>
+  file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
 
 const stageText: Partial<Record<AnalysisStage, string>> = {
   reading: "Reading the pages",
@@ -22,11 +23,67 @@ const [featured, ...others] = sampleCases;
 
 function Reading() {
   const stage = useLensStore((state) => state.analysisStage);
+  const model = useLensStore((state) =>
+    state.readerChoice === "model" ? state.model : null,
+  );
+  const text =
+    stage === "inferring" && model ? `Asking ${model} for the facts` : stageText[stage];
   return (
-    <div role="status" className="mx-auto flex max-w-md flex-col items-center py-24 text-center">
+    <div
+      role="status"
+      className="mx-auto flex max-w-md flex-col items-center py-24 text-center"
+    >
       <Loader2 className="h-8 w-8 animate-spin text-primary" aria-hidden="true" />
-      <h1 className="mt-5 text-xl font-semibold text-foreground">Reading your documents</h1>
-      <p className="mt-1 text-sm text-muted-foreground">{stageText[stage] ?? "Opening the files"}</p>
+      <h1 className="mt-5 text-xl font-semibold text-foreground">
+        Reading your documents
+      </h1>
+      <p className="mt-1 text-sm text-muted-foreground">{text ?? "Opening the files"}</p>
+    </div>
+  );
+}
+
+/** Offered only when a model is available: who reads, and where the text goes. */
+function ReaderChoice() {
+  const model = useLensStore((state) => state.model);
+  const choice = useLensStore((state) => state.readerChoice);
+  const setChoice = useLensStore((state) => state.setReaderChoice);
+  if (!model) return null;
+
+  const options = [
+    { value: "model", label: "AI model" },
+    { value: "rules", label: "Rules, in your browser" },
+  ] as const;
+
+  return (
+    <div className="mt-6 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <div
+        role="radiogroup"
+        aria-label="Reader"
+        className="inline-flex rounded-lg border border-border bg-card p-1"
+      >
+        {options.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            role="radio"
+            aria-checked={choice === option.value}
+            onClick={() => setChoice(option.value)}
+            className={cn(
+              "min-h-9 rounded-md px-3 text-sm font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary",
+              choice === option.value
+                ? "bg-primary text-primary-foreground"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            {option.label}
+          </button>
+        ))}
+      </div>
+      <p className="text-sm text-muted-foreground">
+        {choice === "model"
+          ? `${model} reads the text. Every quote it cites is checked against the document.`
+          : "Fixed rules read the text. Nothing leaves your browser."}
+      </p>
     </div>
   );
 }
@@ -37,6 +94,10 @@ export function StartScreen() {
   const uploadDocuments = useLensStore((state) => state.uploadDocuments);
   const loading = useLensStore((state) => state.loading);
   const inProgress = useLensStore((state) => state.fixture);
+  const connect = useLensStore((state) => state.connect);
+  const sent = useLensStore(
+    (state) => state.readerChoice === "model" && state.model !== null,
+  );
   const [dragging, setDragging] = useState(false);
   const [staged, setStaged] = useState<File[]>([]);
   const [rejected, setRejected] = useState(false);
@@ -51,6 +112,8 @@ export function StartScreen() {
       return [...current, ...pdfs.filter((file) => !seen.has(keyOf(file)))];
     });
   };
+
+  useEffect(() => void connect(), [connect]);
 
   const read = async (begin: () => Promise<boolean>) => {
     if (await begin()) navigate("/country");
@@ -73,10 +136,12 @@ export function StartScreen() {
     <AppShell>
       <div className="lens-enter mx-auto max-w-4xl">
         <ErrorBanner />
-        <h1 className="text-3xl font-semibold text-foreground sm:text-4xl">Book a notary from your document</h1>
+        <h1 className="text-3xl font-semibold text-foreground sm:text-4xl">
+          Book a notary from your document
+        </h1>
         <p className="mt-3 max-w-2xl text-base leading-7 text-muted-foreground">
-          Lens reads the document, shows where every detail comes from, and prepares the booking
-          for you to confirm.
+          Lens reads the document, shows where every detail comes from, and prepares the
+          booking for you to confirm.
         </p>
 
         {inProgress ? (
@@ -95,11 +160,17 @@ export function StartScreen() {
           </Link>
         ) : null}
 
+        <ReaderChoice />
+
         <div className="mt-6 grid gap-4 md:grid-cols-2">
           {featured ? (
             <section className="flex flex-col rounded-xl border border-primary/30 bg-card p-6">
-              <p className="text-xs font-semibold uppercase tracking-wide text-primary">Sample</p>
-              <h2 className="mt-2 text-xl font-semibold text-foreground">Joshua needs a Spanish NIE</h2>
+              <p className="text-xs font-semibold uppercase tracking-wide text-primary">
+                Sample
+              </p>
+              <h2 className="mt-2 text-xl font-semibold text-foreground">
+                Joshua needs a Spanish NIE
+              </h2>
               <p className="mt-2 flex-1 text-sm leading-6 text-muted-foreground">
                 He lives in New York, his document is for Spain, and the original goes to
                 Barcelona. Only one of those decides the booking.
@@ -142,26 +213,42 @@ export function StartScreen() {
                 event.currentTarget.value = "";
               }}
             />
-            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">Your own</p>
+            <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+              Your own
+            </p>
             <h2 className="mt-2 text-xl font-semibold text-foreground">
               {dragging ? "Drop the PDFs" : "Use your own PDFs"}
             </h2>
             <p className="mt-2 text-sm leading-6 text-muted-foreground">
-              Drop them here. They are read in your browser and never uploaded.
+              {sent
+                ? "Drop them here. Their text is sent to the model; the files stay in your browser."
+                : "Drop them here. They are read in your browser and never uploaded."}
             </p>
 
             {staged.length ? (
               <ul className="mt-3 divide-y divide-border rounded-lg border border-border">
                 {staged.map((file) => (
-                  <li key={keyOf(file)} className="flex items-center gap-2 py-1 pl-3 pr-1">
-                    <FileText className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-                    <span className="min-w-0 flex-1 truncate text-sm text-foreground">{file.name}</span>
+                  <li
+                    key={keyOf(file)}
+                    className="flex items-center gap-2 py-1 pl-3 pr-1"
+                  >
+                    <FileText
+                      className="h-4 w-4 shrink-0 text-muted-foreground"
+                      aria-hidden="true"
+                    />
+                    <span className="min-w-0 flex-1 truncate text-sm text-foreground">
+                      {file.name}
+                    </span>
                     <Button
                       type="button"
                       variant="ghost"
                       size="icon"
                       aria-label={`Remove ${file.name}`}
-                      onClick={() => setStaged((current) => current.filter((item) => keyOf(item) !== keyOf(file)))}
+                      onClick={() =>
+                        setStaged((current) =>
+                          current.filter((item) => keyOf(item) !== keyOf(file)),
+                        )
+                      }
                     >
                       <X className="h-4 w-4" aria-hidden="true" />
                     </Button>
@@ -177,12 +264,21 @@ export function StartScreen() {
 
             <div className="mt-5 flex flex-1 flex-wrap items-end gap-2">
               {staged.length ? (
-                <Button type="button" size="lg" onClick={() => void read(() => uploadDocuments(staged))}>
+                <Button
+                  type="button"
+                  size="lg"
+                  onClick={() => void read(() => uploadDocuments(staged))}
+                >
                   Read {staged.length} document{staged.length === 1 ? "" : "s"}
                   <ArrowRight className="h-4 w-4" aria-hidden="true" />
                 </Button>
               ) : null}
-              <Button type="button" size="lg" variant="outline" onClick={() => input.current?.click()}>
+              <Button
+                type="button"
+                size="lg"
+                variant="outline"
+                onClick={() => input.current?.click()}
+              >
                 <Upload className="h-4 w-4" aria-hidden="true" />
                 {staged.length ? "Add another" : "Choose files"}
               </Button>
@@ -204,7 +300,9 @@ export function StartScreen() {
                   className="group flex w-full items-center gap-4 px-5 py-3 text-left hover:bg-muted/60 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"
                 >
                   <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold text-foreground">{sample.shows}</span>
+                    <span className="block text-sm font-semibold text-foreground">
+                      {sample.shows}
+                    </span>
                     <span className="block truncate text-sm text-muted-foreground">
                       {sample.name}. {sample.scenario}
                     </span>

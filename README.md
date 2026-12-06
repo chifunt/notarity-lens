@@ -137,19 +137,42 @@ pnpm dev               # API on :8787, web on :5173
 ```
 
 - **A language model as reader.** Set `LLM_API_KEY`, `LLM_BASE_URL` and
-  `LLM_MODEL` for any OpenAI-compatible endpoint. If the model fails or
+  `LLM_MODEL` for any OpenAI-compatible endpoint (`.env.example` is set up for
+  DeepSeek through OpenRouter). If the model fails or
   returns junk, the API falls back to the deterministic reader and says so.
 - **Live prices and timeslots.** Set `MOCK_NOTARITY=false` and the staging
   credentials to price through Notarity's own endpoint instead of the bundled
   price list.
 
+With a model configured, the start page offers a choice of reader: the model,
+or the rules in the browser. After a model read, the country step says what
+was checked: how many quotes were found in the document, how many were not
+and were removed, and how many details the rule-based reader added.
+
+### Hosting the API
+
+The same API runs as a Cloudflare Worker (`apps/api/src/worker.ts`), which is
+how a public demo can use a model without exposing the key:
+
+```bash
+cd apps/api
+pnpm exec wrangler secret put LLM_API_KEY   # the key stays a Worker secret
+pnpm run deploy
+```
+
+Then set the repository variable `API_BASE_URL` to the Worker's address and
+the Pages build picks it up. A public endpoint that spends a key needs
+limits, so the Worker allows six model reads a minute per visitor, and a
+daily total when a KV namespace is bound as `USAGE`. Past a limit, a read
+falls back to the rule-based reader instead of failing.
 
 ## Tests
 
 ```bash
-pnpm test        # 91 unit and API tests
+pnpm test        # 96 unit and API tests
 pnpm test:e2e    # 10 browser tests against the production build (uses local Chrome)
 pnpm read:pdf path/to/file.pdf   # see what the reader finds in any PDF
+pnpm --filter @notarity-lens/api read:live   # every sample through the configured model, compared with the rules
 ```
 
 The reader is tested against the sample PDFs themselves, including a check
@@ -171,8 +194,10 @@ come out at EUR 580 with the documented product ids and options).
 - **The rule-based reader knows a limited set of document shapes**: powers of
   attorney, NIE forms, FlexCo articles, affidavits, authorisations, in English
   with some German and Spanish. Outside that it falls back to asking.
-- **The language-model path is tested with recorded answers**, not against a
-  live provider.
+- **The language-model path** is unit-tested with recorded answers and was
+  checked by hand against a live model (`read:live`): all seven samples,
+  every cited quote found in the documents. Model output varies from run to
+  run, which is why nothing it says is used without the quote check.
 - Lens gives no legal advice and does not promise that an authority will
   accept a document.
 
