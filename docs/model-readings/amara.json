@@ -1,0 +1,127 @@
+{
+  "sample": "amara",
+  "files": [
+    "signature-specimen-amara-okafor.pdf"
+  ],
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "grounding": {
+    "grounded": 8,
+    "dropped": 0,
+    "downgraded": [],
+    "filled": []
+  },
+  "facts": [
+    {
+      "key": "countryOfUse",
+      "value": "DE",
+      "status": "inferred",
+      "explanation": "The declaration states it is intended for use in Germany and will be filed with the Berlin commercial register.",
+      "quotes": [
+        {
+          "filename": "signature-specimen-amara-okafor.pdf",
+          "page": 1,
+          "quote": "This declaration is intended for use in Germany and will be filed with the commercial register (Handelsregister) of the local court of Berlin",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "recommendedProduct",
+      "value": "signature_notarisation",
+      "status": "inferred",
+      "explanation": "You are providing your specimen signature and a declaration, which a notary can certify as a signature notarisation.",
+      "quotes": [
+        {
+          "filename": "signature-specimen-amara-okafor.pdf",
+          "page": 1,
+          "quote": "I hereby provide my specimen signature and declare that no circumstances prevent my appointment under the applicable company law",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "participant",
+      "value": "Amara Okafor",
+      "status": "inferred",
+      "explanation": "The declaration is made and signed by Amara Okafor.",
+      "quotes": [
+        {
+          "filename": "signature-specimen-amara-okafor.pdf",
+          "page": 1,
+          "quote": "I, Amara Okafor, born on 9 November 1988",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "participantEmail",
+      "value": "amara.okafor@example.com",
+      "status": "inferred",
+      "explanation": "This email address is listed under Contact.",
+      "quotes": [
+        {
+          "filename": "signature-specimen-amara-okafor.pdf",
+          "page": 1,
+          "quote": "Email: amara.okafor@example.com",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "participantPhone",
+      "value": "+31205550142",
+      "status": "inferred",
+      "explanation": "This phone number is listed under Contact, formatted without spaces.",
+      "quotes": [
+        {
+          "filename": "signature-specimen-amara-okafor.pdf",
+          "page": 1,
+          "quote": "Phone: +31 20 555 0142",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "billingAddress",
+      "value": "Prinsengracht 263, 1016 GV Amsterdam, Netherlands",
+      "status": "inferred",
+      "explanation": "This is the residential address stated for Amara Okafor.",
+      "quotes": [
+        {
+          "filename": "signature-specimen-amara-okafor.pdf",
+          "page": 1,
+          "quote": "residing at Prinsengracht 263, 1016 GV Amsterdam, Netherlands",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "apostille",
+      "value": false,
+      "status": "inferred",
+      "explanation": "The document states that no apostille is required.",
+      "quotes": [
+        {
+          "filename": "signature-specimen-amara-okafor.pdf",
+          "page": 1,
+          "quote": "no apostille is required",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "hardCopy",
+      "value": false,
+      "status": "inferred",
+      "explanation": "The document says a digital copy is sufficient, so no paper original is needed.",
+      "quotes": [
+        {
+          "filename": "signature-specimen-amara-okafor.pdf",
+          "page": 1,
+          "quote": "a digital copy is sufficient",
+          "source": "llm"
+        }
+      ]
+    }
+  ]
+}

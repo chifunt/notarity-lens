@@ -26,10 +26,10 @@ import type {
  * - **browser**: everything happens on the device. The deterministic reader
  *   reads the PDFs, the bundled price list and calendar stand in for
  *   Notarity, and a booking is a demo booking. The documents never leave the
- *   browser. This is also what the app falls back to without an API.
+ *   browser. This is what the hosted demo uses, and what the app falls back
+ *   to when no API answers.
  * - **api**: the Hono API does the reading (optionally with a language
  *   model), pricing, timeslots and submit, and can talk to Notarity staging.
- *   The hosted demo uses it for the model reader.
  */
 export type Runtime = {
   engine: EngineInfo;

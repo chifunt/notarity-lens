@@ -4,7 +4,8 @@
 detail comes from, and turns it into the right notary booking.**
 
 **[Try the live demo](https://chifunt.github.io/notarity-lens/)**: it runs
-entirely in your browser, with sample documents included.
+entirely in your browser, with sample documents included. The optional
+language-model reader runs locally; [here is what it produces](docs/model-readings/README.md).
 
 Built for [Notarity](https://notarity.com)'s challenge at START Hack Vienna
 2026 and finished afterwards into a working demo. It is a prototype, not an
@@ -144,27 +145,20 @@ pnpm dev               # API on :8787, web on :5173
   credentials to price through Notarity's own endpoint instead of the bundled
   price list.
 
-With a model configured, the start page offers a choice of reader: the model,
-or the rules in the browser. After a model read, the country step says what
-was checked: how many quotes were found in the document, how many were not
-and were removed, and how many details the rule-based reader added.
+### What a model read looks like
 
-### Hosting the API
+The public demo does not call a model: it would mean anyone could spend the
+key. With a key on your own machine, the start page offers a choice of
+reader, and the country step says what the quote check found.
 
-The same API runs as a Cloudflare Worker (`apps/api/src/worker.ts`), which is
-how a public demo can use a model without exposing the key:
+| | |
+|---|---|
+| ![The model reads the Joshua sample](docs/media/12-model-reading.png) | **Read by a model, checked against the page.** The explanation is the model's; the quote under it was looked up in the PDF before it was shown. |
+| ![The model finds two countries](docs/media/13-model-conflict.png) | **The model reports a conflict, and the person gets the same two buttons.** |
 
-```bash
-cd apps/api
-pnpm exec wrangler secret put LLM_API_KEY   # the key stays a Worker secret
-pnpm run deploy
-```
-
-Then set the repository variable `API_BASE_URL` to the Worker's address and
-the Pages build picks it up. A public endpoint that spends a key needs
-limits, so the Worker allows six model reads a minute per visitor, and a
-daily total when a KV namespace is bound as `USAGE`. Past a limit, a read
-falls back to the rule-based reader instead of failing.
+[docs/model-readings](docs/model-readings/README.md) has all seven samples as
+a live model read them: every fact, its status, who supplied it, and the
+quote behind it.
 
 ## Tests
 
@@ -195,9 +189,10 @@ come out at EUR 580 with the documented product ids and options).
   attorney, NIE forms, FlexCo articles, affidavits, authorisations, in English
   with some German and Spanish. Outside that it falls back to asking.
 - **The language-model path** is unit-tested with recorded answers and was
-  checked by hand against a live model (`read:live`): all seven samples,
-  every cited quote found in the documents. Model output varies from run to
-  run, which is why nothing it says is used without the quote check.
+  run against one live model (`read:live`, DeepSeek through OpenRouter): all
+  seven samples, every cited quote found in the documents. Model output
+  varies from run to run, which is why nothing it says is used without the
+  quote check. It is not part of the public demo.
 - Lens gives no legal advice and does not promise that an authority will
   accept a document.
 

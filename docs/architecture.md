@@ -101,11 +101,8 @@ and falls back to the browser runtime otherwise. When the API offers a model,
 the person can still choose the rules reader, and then the reading stays in
 the browser even though prices come from the API.
 
-The API has two entry points over one Hono app: `server.ts` for Node and
-`worker.ts` for Cloudflare Workers. The Worker adds the limits a public
-deployment needs. `/api/infer` never fails because of them: over a limit, or
-with more text than the model is given, it answers with the rule-based
-reading and says so.
+The public demo is the browser runtime only. The model reader needs a key,
+so it runs where the key is: on your own machine, through the API.
 
 ## Showing evidence on the PDF
 

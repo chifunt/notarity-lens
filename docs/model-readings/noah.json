@@ -1,0 +1,116 @@
+{
+  "sample": "noah",
+  "files": [
+    "affidavit-of-single-status-noah-chen.pdf"
+  ],
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "grounding": {
+    "grounded": 6,
+    "dropped": 0,
+    "downgraded": [],
+    "filled": [
+      "hardCopy",
+      "apostille"
+    ]
+  },
+  "facts": [
+    {
+      "key": "countryOfUse",
+      "value": "",
+      "status": "missing",
+      "explanation": "The affidavit does not name the country whose authority will receive it, so I cannot determine the country of use. Please tell me where this document will be used.",
+      "quotes": [
+        {
+          "filename": "affidavit-of-single-status-noah-chen.pdf",
+          "page": 1,
+          "quote": "I make this affidavit so that it can be presented to the authority that asks me for proof of my civil status",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "recommendedProduct",
+      "value": "signature_notarisation",
+      "status": "inferred",
+      "explanation": "This is an affidavit that you swear before a notary, which matches a signature notarisation. Please confirm this is the service you need.",
+      "quotes": [
+        {
+          "filename": "affidavit-of-single-status-noah-chen.pdf",
+          "page": 1,
+          "quote": "Sworn before me on ___ __________ 2026",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "participant",
+      "value": "Noah Chen",
+      "status": "inferred",
+      "explanation": "You are named as the person making this affidavit. Please confirm your full name.",
+      "quotes": [
+        {
+          "filename": "affidavit-of-single-status-noah-chen.pdf",
+          "page": 1,
+          "quote": "I, Noah Chen, born on 2 February 1992",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "participantEmail",
+      "value": "noah.chen@example.com",
+      "status": "inferred",
+      "explanation": "This email appears in the contact section of the affidavit. Please confirm it is the best address to reach you.",
+      "quotes": [
+        {
+          "filename": "affidavit-of-single-status-noah-chen.pdf",
+          "page": 1,
+          "quote": "Email: noah.chen@example.com",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "participantPhone",
+      "value": "+14165550199",
+      "status": "inferred",
+      "explanation": "This phone number appears in the contact section, formatted internationally without spaces. Please confirm it is correct.",
+      "quotes": [
+        {
+          "filename": "affidavit-of-single-status-noah-chen.pdf",
+          "page": 1,
+          "quote": "Phone: +1 416 555 0199",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "billingAddress",
+      "value": "88 Harbour Street, Toronto, ON M5J 2G2, Canada",
+      "status": "inferred",
+      "explanation": "This is the home address stated in the affidavit. Please confirm it should be used for billing.",
+      "quotes": [
+        {
+          "filename": "affidavit-of-single-status-noah-chen.pdf",
+          "page": 1,
+          "quote": "residing at 88 Harbour Street, Toronto, ON M5J 2G2, Canada",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "apostille",
+      "value": false,
+      "status": "inferred",
+      "explanation": "Not mentioned in the document.",
+      "quotes": []
+    },
+    {
+      "key": "hardCopy",
+      "value": false,
+      "status": "inferred",
+      "explanation": "Not asked for in the document. Delivery is digital.",
+      "quotes": []
+    }
+  ]
+}

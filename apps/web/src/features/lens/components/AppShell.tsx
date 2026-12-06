@@ -18,10 +18,10 @@ function Stepper() {
 
   return (
     <nav aria-label="Progress" className="min-w-0 flex-1">
-      <p className="text-right text-xs text-muted-foreground md:hidden">
+      <p className="text-right text-xs text-muted-foreground lg:hidden">
         {label ? `Step ${current + 1} of ${steps.length}: ${label}` : "Done"}
       </p>
-      <ol className="hidden items-center justify-center gap-1 md:flex">
+      <ol className="hidden items-center justify-center gap-1 lg:flex">
         {steps.map((step, index) => {
           const passed = index < current;
           const active = index === current;

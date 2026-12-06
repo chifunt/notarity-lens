@@ -146,8 +146,8 @@ export function StepLayout({
         >
           <ErrorBanner />
           <EvidenceContext.Provider value={{ activeId: active?.id, select }}>
-            <div className="grid gap-6 lg:grid-cols-2 lg:gap-8">
-              <div className="lens-enter grid content-start gap-5 lg:order-2">
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-2 lg:gap-8">
+              <div className="lens-enter grid min-w-0 grid-cols-1 content-start gap-5 lg:order-2">
                 <div>
                   <h1 className="text-2xl font-semibold text-foreground sm:text-3xl">{title}</h1>
                   <p className="mt-2 text-sm leading-6 text-muted-foreground">{lead}</p>
@@ -156,7 +156,7 @@ export function StepLayout({
               </div>
               <div
                 ref={panel}
-                className="h-[70vh] scroll-mt-4 lg:sticky lg:top-6 lg:order-1 lg:h-[calc(100vh-11.5rem)] lg:self-start"
+                className="h-[70vh] min-w-0 scroll-mt-4 lg:sticky lg:top-6 lg:order-1 lg:h-[calc(100vh-11.5rem)] lg:self-start"
               >
                 <EvidencePanel
                   inference={fixture.inference}

@@ -44,11 +44,6 @@ const MODEL_TEXT_LIMIT = 60_000;
 
 export type AppOptions = {
   config: ApiConfig;
-  /**
-   * Asked before each model call on a public deployment. When it answers
-   * false the rule-based reader is used, so a limit never blocks a booking.
-   */
-  allowModel?: (request: Request) => Promise<boolean>;
   /** Replaces the model call and the outgoing HTTP client in tests. */
   modelCall?: ModelCall;
   fetch?: typeof fetch;
@@ -92,26 +87,22 @@ export function createApiApp(options: AppOptions) {
       return c.json({ error: "Send between 1 and 10 extracted documents." }, 400);
     const { documents } = body.data;
 
-    let held: string | undefined;
-    if (config.llm) {
-      const length = documents.reduce(
-        (sum, document) =>
-          sum + document.textByPage.reduce((pages, page) => pages + page.text.length, 0),
-        0,
-      );
-      if (length > MODEL_TEXT_LIMIT)
-        held = "These documents are too long for the demo's model";
-      else if (options.allowModel && !(await options.allowModel(c.req.raw)))
-        held = "The demo's model has reached its limit for now";
+    const length = documents.reduce(
+      (sum, document) =>
+        sum + document.textByPage.reduce((pages, page) => pages + page.text.length, 0),
+      0,
+    );
+    if (!config.llm || length <= MODEL_TEXT_LIMIT) {
+      return c.json(await readWithConfig(documents, config, options.modelCall));
     }
-    if (!held) return c.json(await readWithConfig(documents, config, options.modelCall));
 
     const { inference } = await readWithConfig(documents, { ...config, llm: undefined });
     return c.json({
       inference,
       reader: {
         kind: "rules",
-        warning: `${held}, so the rule-based reader was used instead.`,
+        warning:
+          "These documents are too long for the model, so the rule-based reader was used instead.",
       },
     });
   });

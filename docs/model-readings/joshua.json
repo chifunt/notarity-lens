@@ -1,0 +1,158 @@
+{
+  "sample": "joshua",
+  "files": [
+    "nie-power-of-attorney-joshua-timms.pdf",
+    "nie-personal-details-joshua-timms.pdf"
+  ],
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "grounding": {
+    "grounded": 8,
+    "dropped": 0,
+    "downgraded": [],
+    "filled": [
+      "shippingAddress",
+      "hardCopy"
+    ]
+  },
+  "facts": [
+    {
+      "key": "countryOfUse",
+      "value": "ES",
+      "status": "inferred",
+      "explanation": "The power of attorney is for obtaining a Spanish NIE before Spanish authorities, so Spain is the country of use.",
+      "quotes": [
+        {
+          "filename": "nie-power-of-attorney-joshua-timms.pdf",
+          "page": 1,
+          "quote": "obtaining a Foreign Identity Number (“NIE”) on behalf of the Grantor before the Spanish tax authorities",
+          "source": "llm"
+        },
+        {
+          "filename": "nie-power-of-attorney-joshua-timms.pdf",
+          "page": 1,
+          "quote": "Appear before the Directorate General of Police for the purpose of requesting, on behalf of the Grantor, the assignment of an NIE under the regulations on the rights and freedoms of foreigners in Spain",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "recommendedProduct",
+      "value": "nie_number_application",
+      "status": "inferred",
+      "explanation": "This is a power of attorney specifically for a Spanish NIE application, which matches the NIE number application product.",
+      "quotes": [
+        {
+          "filename": "nie-power-of-attorney-joshua-timms.pdf",
+          "page": 1,
+          "quote": "obtaining a Foreign Identity Number (“NIE”) on behalf of the Grantor before the Spanish tax authorities",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "requiredCompanionDocument",
+      "value": "nie_personal_data",
+      "status": "inferred",
+      "explanation": "Always required with an NIE application. Found in nie-personal-details-joshua-timms.pdf.",
+      "quotes": [
+        {
+          "filename": "nie-personal-details-joshua-timms.pdf",
+          "page": 1,
+          "quote": "DATOS DEL EXTRANJERO",
+          "source": "rule"
+        }
+      ]
+    },
+    {
+      "key": "participant",
+      "value": "Joshua Timms",
+      "status": "inferred",
+      "explanation": "Joshua Timms is the grantor who signs the power of attorney before the notary.",
+      "quotes": [
+        {
+          "filename": "nie-power-of-attorney-joshua-timms.pdf",
+          "page": 1,
+          "quote": "Joshua Timms, of legal age, of American nationality, unmarried, with domicile at 350 5th Avenue, New York, NY 10118, USA",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "participantEmail",
+      "value": "joshua.timms@example.com",
+      "status": "inferred",
+      "explanation": "The email address is taken from the personal details form.",
+      "quotes": [
+        {
+          "filename": "nie-personal-details-joshua-timms.pdf",
+          "page": 1,
+          "quote": "E-mail: joshua.timms@example.com",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "participantPhone",
+      "value": "+12125550174",
+      "status": "inferred",
+      "explanation": "The mobile phone number is taken from the personal details form.",
+      "quotes": [
+        {
+          "filename": "nie-personal-details-joshua-timms.pdf",
+          "page": 1,
+          "quote": "Teléfono móvil: +12125550174",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "billingAddress",
+      "value": "350 5th Avenue, New York, NY 10118, USA",
+      "status": "inferred",
+      "explanation": "The signer's home address is given as 350 5th Avenue, New York, NY 10118, USA.",
+      "quotes": [
+        {
+          "filename": "nie-power-of-attorney-joshua-timms.pdf",
+          "page": 1,
+          "quote": "with domicile at 350 5th Avenue, New York, NY 10118, USA",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "shippingAddress",
+      "value": "Carrer de Mallorca 401, 08013 Barcelona, Spain",
+      "status": "needs_review",
+      "explanation": "María García López, your representative, files the original, so it goes to their address.",
+      "quotes": [
+        {
+          "filename": "nie-power-of-attorney-joshua-timms.pdf",
+          "page": 1,
+          "quote": "Carrer de Mallorca 401, 08013 Barcelona, Spain",
+          "source": "rule"
+        }
+      ]
+    },
+    {
+      "key": "apostille",
+      "value": true,
+      "status": "inferred",
+      "explanation": "The document explicitly mentions legalisation by apostille.",
+      "quotes": [
+        {
+          "filename": "nie-power-of-attorney-joshua-timms.pdf",
+          "page": 2,
+          "quote": "[Legalisation of the Notary's signature by means of an “Apostille” under The Hague Convention of October 5, 1961]",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "hardCopy",
+      "value": true,
+      "status": "needs_review",
+      "explanation": "Not stated, but an NIE application is normally filed in person with the original.",
+      "quotes": []
+    }
+  ]
+}

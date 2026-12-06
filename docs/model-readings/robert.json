@@ -1,0 +1,94 @@
+{
+  "sample": "robert",
+  "files": [
+    "special-power-of-attorney-robert-stevens.pdf"
+  ],
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "grounding": {
+    "grounded": 5,
+    "dropped": 0,
+    "downgraded": [],
+    "filled": [
+      "hardCopy",
+      "apostille"
+    ]
+  },
+  "facts": [
+    {
+      "key": "countryOfUse",
+      "value": "LT",
+      "status": "inferred",
+      "explanation": "The power of attorney is to be used for a shareholders' meeting of a Lithuanian company held in Vilnius, Lithuania.",
+      "quotes": [
+        {
+          "filename": "special-power-of-attorney-robert-stevens.pdf",
+          "page": 1,
+          "quote": "to attend and represent the Principal at the Extraordinary Shareholders' Meeting of Baltic Tech Solutions UAB, scheduled to be held on January 20, 2027, in Vilnius, Lithuania",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "recommendedProduct",
+      "value": "signature_notarisation",
+      "status": "inferred",
+      "explanation": "This is a power of attorney that the principal signs before a notary, so a signature notarisation fits.",
+      "quotes": [
+        {
+          "filename": "special-power-of-attorney-robert-stevens.pdf",
+          "page": 1,
+          "quote": "SPECIAL POWER OF ATTORNEY",
+          "source": "llm"
+        },
+        {
+          "filename": "special-power-of-attorney-robert-stevens.pdf",
+          "page": 1,
+          "quote": "It is valid from the date of notarisation until January 31, 2027",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "participant",
+      "value": "Robert Stevens",
+      "status": "inferred",
+      "explanation": "Robert Stevens is the principal granting the power of attorney and signs it.",
+      "quotes": [
+        {
+          "filename": "special-power-of-attorney-robert-stevens.pdf",
+          "page": 1,
+          "quote": "Robert Stevens, born on May 15, 1980, holder of Passport No. LT01234567",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "billingAddress",
+      "value": "Savanorių pr. 120, Kaunas, 44148, Kauno apskr., Lithuania",
+      "status": "inferred",
+      "explanation": "This is the principal's home address as stated in the document.",
+      "quotes": [
+        {
+          "filename": "special-power-of-attorney-robert-stevens.pdf",
+          "page": 1,
+          "quote": "residing at Savanorių pr. 120, Kaunas, 44148, Kauno apskr., Lithuania",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "apostille",
+      "value": false,
+      "status": "inferred",
+      "explanation": "Not mentioned in the document.",
+      "quotes": []
+    },
+    {
+      "key": "hardCopy",
+      "value": false,
+      "status": "inferred",
+      "explanation": "Not asked for in the document. Delivery is digital.",
+      "quotes": []
+    }
+  ]
+}

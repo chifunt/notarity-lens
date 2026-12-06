@@ -1,0 +1,112 @@
+{
+  "sample": "elizabeth",
+  "files": [
+    "gesellschaftsvertrag-midgley-tech-eu-flexco.pdf"
+  ],
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "grounding": {
+    "grounded": 8,
+    "dropped": 0,
+    "downgraded": [],
+    "filled": [
+      "hardCopy"
+    ]
+  },
+  "facts": [
+    {
+      "key": "countryOfUse",
+      "value": "AT",
+      "status": "inferred",
+      "explanation": "The company is seated in Vienna, Austria, and the place of jurisdiction is Vienna, so the deed will be used before Austrian authorities.",
+      "quotes": [
+        {
+          "filename": "gesellschaftsvertrag-midgley-tech-eu-flexco.pdf",
+          "page": 1,
+          "quote": "Die Gesellschaft hat ihren Sitz in Wien. / The corporate seat of the Company is in Vienna, Austria",
+          "source": "llm"
+        },
+        {
+          "filename": "gesellschaftsvertrag-midgley-tech-eu-flexco.pdf",
+          "page": 2,
+          "quote": "Gerichtsstand ist Wien. / The place of jurisdiction is Vienna",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "recommendedProduct",
+      "value": "flexco_incorporation",
+      "status": "inferred",
+      "explanation": "This is the articles of association for founding an Austrian FlexCo, which matches the FlexCo incorporation notarial deed.",
+      "quotes": [
+        {
+          "filename": "gesellschaftsvertrag-midgley-tech-eu-flexco.pdf",
+          "page": 1,
+          "quote": "GESELLSCHAFTSVERTRAG",
+          "source": "llm"
+        },
+        {
+          "filename": "gesellschaftsvertrag-midgley-tech-eu-flexco.pdf",
+          "page": 1,
+          "quote": "Midgley Tech EU FlexCo",
+          "source": "llm"
+        },
+        {
+          "filename": "gesellschaftsvertrag-midgley-tech-eu-flexco.pdf",
+          "page": 2,
+          "quote": "FlexKapGG",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "participant",
+      "value": "Elizabeth Anne Midgley",
+      "status": "inferred",
+      "explanation": "Elizabeth Anne Midgley is a shareholder and managing director and signs the articles.",
+      "quotes": [
+        {
+          "filename": "gesellschaftsvertrag-midgley-tech-eu-flexco.pdf",
+          "page": 2,
+          "quote": "Elizabeth Anne Midgley",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "participantAmbiguity",
+      "value": "Sophie Gruber",
+      "status": "inferred",
+      "explanation": "Sophie Gruber is also a shareholder and signs the articles herself.",
+      "quotes": [
+        {
+          "filename": "gesellschaftsvertrag-midgley-tech-eu-flexco.pdf",
+          "page": 2,
+          "quote": "Sophie Gruber",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "billingAddress",
+      "value": "14 Finsbury Square, London EC2A 1HP, United Kingdom",
+      "status": "inferred",
+      "explanation": "This is the home address given for Elizabeth Anne Midgley, the signer.",
+      "quotes": [
+        {
+          "filename": "gesellschaftsvertrag-midgley-tech-eu-flexco.pdf",
+          "page": 1,
+          "quote": "residing at 14 Finsbury Square, London EC2A 1HP, United Kingdom",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "hardCopy",
+      "value": false,
+      "status": "inferred",
+      "explanation": "Not asked for in the document. Delivery is digital.",
+      "quotes": []
+    }
+  ]
+}

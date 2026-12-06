@@ -1,0 +1,138 @@
+{
+  "sample": "kenji",
+  "files": [
+    "nie-power-of-attorney-kenji-tanaka.pdf"
+  ],
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "grounding": {
+    "grounded": 6,
+    "dropped": 0,
+    "downgraded": [],
+    "filled": [
+      "shippingAddress",
+      "hardCopy",
+      "apostille"
+    ]
+  },
+  "facts": [
+    {
+      "key": "countryOfUse",
+      "value": "ES",
+      "status": "inferred",
+      "explanation": "The power of attorney is to be used before Spanish authorities to obtain an NIE, so Spain is the country of use.",
+      "quotes": [
+        {
+          "filename": "nie-power-of-attorney-kenji-tanaka.pdf",
+          "page": 1,
+          "quote": "before the Spanish tax authorities and the Directorate General of Police",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "recommendedProduct",
+      "value": "nie_number_application",
+      "status": "inferred",
+      "explanation": "This is a power of attorney for a Spanish NIE application, which matches the NIE number application product.",
+      "quotes": [
+        {
+          "filename": "nie-power-of-attorney-kenji-tanaka.pdf",
+          "page": 1,
+          "quote": "apply for and obtain a Foreign Identity Number (“NIE”)",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "requiredCompanionDocument",
+      "value": "nie_personal_data",
+      "status": "missing",
+      "explanation": "Always required with an NIE application, and not among your documents. You can book now and hand it in later.",
+      "quotes": []
+    },
+    {
+      "key": "participant",
+      "value": "Kenji Tanaka",
+      "status": "inferred",
+      "explanation": "Kenji Tanaka is the grantor who signs the power of attorney before the notary.",
+      "quotes": [
+        {
+          "filename": "nie-power-of-attorney-kenji-tanaka.pdf",
+          "page": 1,
+          "quote": "Kenji Tanaka, of legal age, of Japanese nationality",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "participantEmail",
+      "value": "kenji.tanaka@example.com",
+      "status": "inferred",
+      "explanation": "The document lists this email as the grantor's contact email.",
+      "quotes": [
+        {
+          "filename": "nie-power-of-attorney-kenji-tanaka.pdf",
+          "page": 1,
+          "quote": "Email: kenji.tanaka@example.com",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "participantPhone",
+      "value": "+81355500182",
+      "status": "inferred",
+      "explanation": "The document lists this phone number for the grantor; I removed the spaces to give it in international format.",
+      "quotes": [
+        {
+          "filename": "nie-power-of-attorney-kenji-tanaka.pdf",
+          "page": 1,
+          "quote": "Phone: +81 3 5550 0182",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "billingAddress",
+      "value": "2-1 Marunouchi, Chiyoda-ku, Tokyo 100-0005, Japan",
+      "status": "inferred",
+      "explanation": "This is the grantor's home address as stated in the document.",
+      "quotes": [
+        {
+          "filename": "nie-power-of-attorney-kenji-tanaka.pdf",
+          "page": 1,
+          "quote": "with domicile at 2-1 Marunouchi, Chiyoda-ku, Tokyo 100-0005, Japan",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "shippingAddress",
+      "value": "Calle Colón 10, 46004 Valencia, Spain",
+      "status": "needs_review",
+      "explanation": "Lucía Navarro Ruiz, your representative, files the original, so it goes to their address.",
+      "quotes": [
+        {
+          "filename": "nie-power-of-attorney-kenji-tanaka.pdf",
+          "page": 1,
+          "quote": "Calle Colón 10, 46004 Valencia, Spain",
+          "source": "rule"
+        }
+      ]
+    },
+    {
+      "key": "apostille",
+      "value": true,
+      "status": "inferred",
+      "explanation": "Always included with an NIE application.",
+      "quotes": []
+    },
+    {
+      "key": "hardCopy",
+      "value": true,
+      "status": "needs_review",
+      "explanation": "Not stated, but an NIE application is normally filed in person with the original.",
+      "quotes": []
+    }
+  ]
+}

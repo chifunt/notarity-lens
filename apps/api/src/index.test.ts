@@ -218,23 +218,10 @@ describe("model reader", () => {
     }
   });
 
-  it("uses the rule-based reader when the demo's limit is reached or the text is too long", async () => {
+  it("uses the rule-based reader when the text is too long for the model", async () => {
     const modelCall = async () => {
       throw new Error("the model must not be called");
     };
-    const limited = createApiApp({
-      config: withModel,
-      modelCall,
-      allowModel: async () => false,
-    });
-    const read = await (await post(limited, "/api/infer", { documents: joshua })).json();
-    expect(read.reader).toEqual({
-      kind: "rules",
-      warning:
-        "The demo's model has reached its limit for now, so the rule-based reader was used instead.",
-    });
-    expect(read.inference.countryOfUse.value).toBe("ES");
-
     const long = joshua.map((document) => ({
       ...document,
       textByPage: document.textByPage.map((page) => ({

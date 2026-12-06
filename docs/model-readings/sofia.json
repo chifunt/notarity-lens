@@ -1,0 +1,122 @@
+{
+  "sample": "sofia",
+  "files": [
+    "authorisation-letter-sofia-rossi.pdf"
+  ],
+  "model": "deepseek/deepseek-v4.1-flash-1017",
+  "grounding": {
+    "grounded": 7,
+    "dropped": 0,
+    "downgraded": [],
+    "filled": [
+      "hardCopy",
+      "apostille"
+    ]
+  },
+  "facts": [
+    {
+      "key": "countryOfUse",
+      "value": "ES",
+      "status": "conflict",
+      "explanation": "The letter says the account forms will be filed with a Spanish bank in Madrid, but it also says the letter will be presented to the Italian tax authorities. Please confirm which country will receive the notarised document.",
+      "quotes": [
+        {
+          "filename": "authorisation-letter-sofia-rossi.pdf",
+          "page": 1,
+          "quote": "which will be filed with the Spanish bank at its branch in Madrid, Spain",
+          "source": "llm"
+        },
+        {
+          "filename": "authorisation-letter-sofia-rossi.pdf",
+          "page": 1,
+          "quote": "to present this letter before the Italian tax authorities as proof of his authority",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "recommendedProduct",
+      "value": "signature_notarisation",
+      "status": "inferred",
+      "explanation": "This is a letter of authorisation that you sign yourself, so a notarisation of your signature fits.",
+      "quotes": [
+        {
+          "filename": "authorisation-letter-sofia-rossi.pdf",
+          "page": 1,
+          "quote": "I, Sofia Rossi, born on 21 June 1984, residing at Via Torino 15, 20123 Milano, Italy, hereby authorise my accountant, Mr. Luca Bianchi, to act for me in the following matters",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "participant",
+      "value": "Sofia Rossi",
+      "status": "inferred",
+      "explanation": "You are named as the person giving the authorisation and signing the letter.",
+      "quotes": [
+        {
+          "filename": "authorisation-letter-sofia-rossi.pdf",
+          "page": 1,
+          "quote": "I, Sofia Rossi, born on 21 June 1984, residing at Via Torino 15, 20123 Milano, Italy, hereby authorise my accountant, Mr. Luca Bianchi, to act for me in the following matters",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "participantEmail",
+      "value": "sofia.rossi@example.com",
+      "status": "inferred",
+      "explanation": "This email is listed in the contact section of the letter.",
+      "quotes": [
+        {
+          "filename": "authorisation-letter-sofia-rossi.pdf",
+          "page": 1,
+          "quote": "Email: sofia.rossi@example.com",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "participantPhone",
+      "value": "+390255501234",
+      "status": "inferred",
+      "explanation": "This phone number is listed in the contact section, written without spaces.",
+      "quotes": [
+        {
+          "filename": "authorisation-letter-sofia-rossi.pdf",
+          "page": 1,
+          "quote": "Phone: +39 02 5550 1234",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "billingAddress",
+      "value": "Via Torino 15, 20123 Milano, Italy",
+      "status": "inferred",
+      "explanation": "This is the address given as your residence in the letter.",
+      "quotes": [
+        {
+          "filename": "authorisation-letter-sofia-rossi.pdf",
+          "page": 1,
+          "quote": "residing at Via Torino 15, 20123 Milano, Italy",
+          "source": "llm"
+        }
+      ]
+    },
+    {
+      "key": "apostille",
+      "value": false,
+      "status": "needs_review",
+      "explanation": "Not mentioned in the document. Authorities abroad often ask for one, so check with yours.",
+      "quotes": []
+    },
+    {
+      "key": "hardCopy",
+      "value": false,
+      "status": "inferred",
+      "explanation": "Not asked for in the document. Delivery is digital.",
+      "quotes": []
+    }
+  ]
+}
