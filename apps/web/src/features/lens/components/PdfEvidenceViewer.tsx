@@ -99,7 +99,7 @@ function PageView({
 
   return (
     <div
-      className="relative mx-auto overflow-hidden rounded-md border border-border bg-white shadow-sm"
+      className="relative mx-auto overflow-hidden rounded-sm bg-white shadow-sm"
       style={{ width: viewport.width, height: viewport.height }}
       data-page-number={page.pageNumber}
     >
@@ -206,7 +206,7 @@ export function PdfEvidenceViewer({
     <div
       ref={containerRef}
       className={cn(
-        "lens-pdf-viewer relative overflow-auto rounded-lg border border-border bg-lens-surface-muted",
+        "relative overflow-auto rounded-lg bg-muted",
         className,
       )}
     >

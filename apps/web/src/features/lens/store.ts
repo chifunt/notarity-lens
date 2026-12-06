@@ -23,8 +23,6 @@ type Extractor = (
 
 type LensStore = {
   fixture: LensFixture | null;
-  /** Documents of the run in progress, shown while it is still being read. */
-  documents: ExtractedDocument[];
   engine: EngineInfo;
   blockers: DraftBlocker[];
   warnings: string[];
@@ -42,7 +40,6 @@ type LensStore = {
   uploadDocuments: (files: File[]) => Promise<boolean>;
   saveField: (edit: FieldEdit) => Promise<void>;
   confirmFields: (keys: string[]) => Promise<void>;
-  markUnsure: (key: string) => Promise<void>;
   loadTimeslots: () => Promise<void>;
   selectSlot: (slot: Timeslot | null) => Promise<void>;
   setAdditionalParticipants: (emails: string[]) => Promise<void>;
@@ -52,7 +49,6 @@ type LensStore = {
 
 const empty = {
   fixture: null,
-  documents: [],
   blockers: [],
   warnings: [],
   route: null,
@@ -67,8 +63,8 @@ const empty = {
 };
 
 // Reading is instant in the browser. Each stage is held briefly so the person
-// can see what happens to their documents instead of a flash of four ticks.
-let stageDelayMs = 380;
+// sees what happens to their documents instead of a flicker.
+let stageDelayMs = 260;
 const pause = () => new Promise((resolve) => setTimeout(resolve, stageDelayMs));
 
 let extractor: Extractor | undefined;
@@ -157,7 +153,12 @@ export const useLensStore = create<LensStore>()(
           const { files, previewUrlFor } = await loadFiles();
           const [documents] = await Promise.all([extract(files, previewUrlFor), pause()]);
           if (!current()) return false;
-          set({ documents, engine: runtime.engine, analysisStage: "inferring" });
+          if (documents.every((document) => document.extractionStatus === "failed")) {
+            throw new Error(
+              "No text could be read from these files. Scanned PDFs need OCR, which this demo does not have.",
+            );
+          }
+          set({ engine: runtime.engine, analysisStage: "inferring" });
 
           const [{ inference, reader }] = await Promise.all([
             runtime.infer(documents.map(({ previewUrl: _previewUrl, ...document }) => document)),
@@ -254,12 +255,6 @@ export const useLensStore = create<LensStore>()(
             inference: setStatus(fixture.inference, keys, "confirmed"),
           })),
 
-        markUnsure: (key) =>
-          change((fixture) => ({
-            ...fixture,
-            inference: setStatus(fixture.inference, [key], "needs_review"),
-          })),
-
         loadTimeslots: async () => {
           const label = get().route?.timeslotLabel;
           if (!label) return;
@@ -288,7 +283,7 @@ export const useLensStore = create<LensStore>()(
         submitBooking: async () => {
           const { fixture, blockers } = get();
           if (!fixture?.payload || blockers.length || unresolvedFields(fixture.inference).length) {
-            set({ error: "Some details still need your attention before the booking can be created." });
+            set({ error: "Some details still need your attention." });
             return false;
           }
           set({ submitResult: null, loading: true, error: null });
@@ -318,14 +313,13 @@ export const useLensStore = create<LensStore>()(
       };
     },
     {
-      name: "notarity-lens-draft-v2",
+      name: "notarity-lens-draft-v3",
       storage: createJSONStorage(() => sessionStorage),
       // Only a finished reading survives a reload; a run in progress restarts.
       partialize: (state) =>
         state.analysisStage === "ready" && state.fixture
           ? {
               fixture: state.fixture,
-              documents: state.documents,
               engine: state.engine,
               blockers: state.blockers,
               warnings: state.warnings,

@@ -12,8 +12,6 @@ export type {
   EvidenceRef,
   FieldStatus,
   InferredField,
-  PriceLine,
-  ProductFixture,
   Timeslot,
 } from "@notarity-lens/shared";
 

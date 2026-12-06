@@ -47,6 +47,8 @@ export const InferredFieldSchema = z.object({
   evidence: z.array(EvidenceRefSchema).default([]),
   explanation: z.string().optional(),
   requiresConfirmation: z.boolean().default(false),
+  /** For a conflict: the values the documents are torn between. */
+  options: z.array(z.string()).optional(),
 });
 
 export type InferredField<T = unknown> = Omit<

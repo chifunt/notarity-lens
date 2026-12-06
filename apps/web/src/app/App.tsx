@@ -1,28 +1,20 @@
 import { Navigate, Route, Routes } from "react-router-dom";
-import {
-  AnalyzeScreen,
-  AppointmentScreen,
-  CostScreen,
-  CountryScreen,
-  EvidenceScreen,
-  PlanScreen,
-  ReviewScreen,
-  StartScreen,
-  SuccessScreen,
-} from "@/routes/LensScreens";
+import { AppointmentScreen } from "@/screens/AppointmentScreen";
+import { CountryScreen } from "@/screens/CountryScreen";
+import { DoneScreen } from "@/screens/DoneScreen";
+import { NotarisationScreen } from "@/screens/NotarisationScreen";
+import { ReviewScreen } from "@/screens/ReviewScreen";
+import { StartScreen } from "@/screens/StartScreen";
 
 export function App() {
   return (
     <Routes>
       <Route path="/" element={<StartScreen />} />
-      <Route path="/lens/analyze" element={<AnalyzeScreen />} />
-      <Route path="/lens/evidence" element={<EvidenceScreen />} />
-      <Route path="/lens/country" element={<CountryScreen />} />
-      <Route path="/lens/plan" element={<PlanScreen />} />
-      <Route path="/lens/cost" element={<CostScreen />} />
-      <Route path="/lens/appointment" element={<AppointmentScreen />} />
-      <Route path="/lens/review" element={<ReviewScreen />} />
-      <Route path="/lens/success" element={<SuccessScreen />} />
+      <Route path="/country" element={<CountryScreen />} />
+      <Route path="/notarisation" element={<NotarisationScreen />} />
+      <Route path="/appointment" element={<AppointmentScreen />} />
+      <Route path="/review" element={<ReviewScreen />} />
+      <Route path="/done" element={<DoneScreen />} />
       <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );

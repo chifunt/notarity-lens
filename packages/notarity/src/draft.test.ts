@@ -232,7 +232,7 @@ describe("buildDraft: other routes", () => {
       { email: "sophie@example.com", client: false, supervisor: false },
     ]);
     expect(draft.payload?.hardCopy.hardCopy).toBe(false);
-    expect(draft.warnings.join(" ")).toContain("digitally only");
+    expect(draft.warnings.join(" ")).toContain("digital only");
   });
 
   it("marks the NIE companion as not ready when its form was not uploaded", () => {

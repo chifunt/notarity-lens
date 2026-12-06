@@ -29,7 +29,7 @@ describe("applyEdit", () => {
     expect(fieldByKey(next, "participantPhone")).toMatchObject({
       value: "+37060012345",
       status: "edited",
-      label: "Phone number",
+      label: "Phone",
     });
   });
 

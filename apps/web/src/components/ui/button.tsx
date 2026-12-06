@@ -1,7 +1,7 @@
 import type { ButtonHTMLAttributes } from "react";
 import { cn } from "@/lib/cn";
 
-type ButtonVariant = "primary" | "secondary" | "outline" | "ghost";
+type ButtonVariant = "primary" | "outline" | "ghost";
 type ButtonSize = "sm" | "md" | "lg" | "icon";
 
 type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
@@ -11,13 +11,11 @@ type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & {
 
 const variants: Record<ButtonVariant, string> = {
   primary:
-    "bg-primary text-primary-foreground shadow-sm hover:bg-[#4216da] focus-visible:ring-primary",
-  secondary:
-    "bg-foreground text-white shadow-sm hover:bg-foreground/90 focus-visible:ring-foreground",
+    "bg-primary text-primary-foreground hover:bg-[#4216da] focus-visible:ring-primary",
   outline:
-    "border border-border bg-card text-foreground hover:border-primary/30 hover:bg-accent/30 focus-visible:ring-primary",
+    "border border-border bg-card text-foreground hover:border-primary/40 focus-visible:ring-primary",
   ghost:
-    "bg-transparent text-foreground/75 hover:bg-accent/30 hover:text-foreground focus-visible:ring-primary",
+    "text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:ring-primary",
 };
 
 const sizes: Record<ButtonSize, string> = {
@@ -36,7 +34,7 @@ export function Button({
   return (
     <button
       className={cn(
-        "inline-flex items-center justify-center gap-2 rounded-md font-medium transition-all duration-200 ease-out hover:-translate-y-0.5 active:translate-y-0 active:scale-[0.98] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:translate-y-0 disabled:scale-100 disabled:opacity-50",
+        "inline-flex items-center justify-center gap-2 rounded-md font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-background disabled:pointer-events-none disabled:opacity-50",
         variants[variant],
         sizes[size],
         className,

@@ -1,7 +1,6 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { FileText, Quote } from "lucide-react";
+import { FileText } from "lucide-react";
 import { cn } from "@/lib/cn";
-import { formatDocumentKind } from "../display";
 import { allFields } from "../edits";
 import type { DocumentFactExtraction, EvidenceRef, ExtractedDocument } from "../types";
 import { PdfEvidenceViewer } from "./PdfEvidenceViewer";
@@ -54,7 +53,7 @@ function TextWithQuotes({
 /**
  * The documents next to the facts read from them. Tabs switch documents;
  * every cited passage is marked on the page, and the active one is scrolled
- * into view.
+ * into view. Fills the height of its container.
  */
 export function EvidencePanel({
   inference,
@@ -63,7 +62,6 @@ export function EvidencePanel({
   activeEvidenceId,
   onDocumentChange,
   onEvidenceSelect,
-  viewerClassName = "h-[72vh] min-h-[420px]",
 }: {
   inference: DocumentFactExtraction;
   documents: ExtractedDocument[];
@@ -71,7 +69,6 @@ export function EvidencePanel({
   activeEvidenceId?: string;
   onDocumentChange?: (documentId: string) => void;
   onEvidenceSelect?: (evidence: EvidenceRef) => void;
-  viewerClassName?: string;
 }) {
   const evidence = useMemo(() => {
     const seen = new Set<string>();
@@ -88,15 +85,15 @@ export function EvidencePanel({
 
   if (!selected) {
     return (
-      <section className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground shadow-[var(--shadow-card)]">
+      <section className="rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
         No documents are loaded.
       </section>
     );
   }
 
   return (
-    <section className="lens-card-motion flex flex-col overflow-hidden rounded-xl border border-border bg-card shadow-[var(--shadow-card)]">
-      <div role="tablist" aria-label="Documents" className="flex flex-wrap items-center gap-1 border-b border-border bg-lens-surface-muted/60 px-2 py-2">
+    <section aria-label="Your documents" className="flex h-full flex-col overflow-hidden rounded-xl border border-border bg-card">
+      <div role="tablist" aria-label="Documents" className="flex flex-wrap items-center gap-1 border-b border-border bg-muted/60 px-2 py-2">
         {documents.map((document) => {
           const active = document.id === selected.id;
           const count = evidence.filter((item) => item.documentId === document.id).length;
@@ -133,27 +130,16 @@ export function EvidencePanel({
         })}
       </div>
 
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3">
-        <p className="min-w-0 truncate text-sm font-medium text-foreground">
-          {formatDocumentKind(inference.documentKinds?.[selected.id])}
-        </p>
-        <span className="inline-flex items-center gap-1 rounded-full bg-status-inferred px-2 py-1 text-xs font-medium text-status-inferred-foreground">
-          <Quote className="h-3.5 w-3.5" aria-hidden="true" />
-          {selectedEvidence.length} cited passage{selectedEvidence.length === 1 ? "" : "s"}
-        </span>
-      </div>
-
-      <div className="px-3 pb-3">
+      <div className="min-h-0 flex-1 p-3">
         {selected.extractionStatus === "failed" ? (
           <p className="mb-3 rounded-md bg-status-conflict px-3 py-2 text-sm text-status-conflict-foreground">
-            No text could be read from this file. It is probably a scan; this prototype reads PDFs
-            that have a text layer.
+            No text could be read from this file. It is probably a scan, which needs OCR.
           </p>
         ) : null}
         {unavailable[selected.id] ? (
-          <div className={cn("overflow-auto rounded-lg border border-border bg-lens-surface-muted p-4", viewerClassName)}>
+          <div className="h-full overflow-auto rounded-lg border border-border bg-muted p-4">
             <p className="mb-3 text-xs text-muted-foreground">
-              The PDF is no longer held in this browser tab, so the extracted text is shown instead.
+              The PDF is no longer open in this tab, so its text is shown instead.
             </p>
             {selected.textByPage.map((page) => (
               <article key={page.page} className="mb-3 rounded-md border border-border bg-card p-4">
@@ -176,7 +162,7 @@ export function EvidencePanel({
             activeEvidenceId={activeEvidenceId}
             onEvidenceClick={onEvidenceSelect}
             onUnavailable={() => setUnavailable((current) => ({ ...current, [selected.id]: true }))}
-            className={viewerClassName}
+            className="h-full"
           />
         )}
       </div>

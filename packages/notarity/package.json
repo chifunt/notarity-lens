@@ -18,8 +18,7 @@
     "test": "vitest run --config vitest.config.ts --passWithNoTests"
   },
   "dependencies": {
-    "@notarity-lens/shared": "workspace:*",
-    "zod": "^4.2.1"
+    "@notarity-lens/shared": "workspace:*"
   },
   "devDependencies": {
     "typescript": "^5.9.3",

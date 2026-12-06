@@ -1,6 +1,5 @@
-import { DOCUMENT_KIND_LABELS, type DocumentKind } from "@notarity-lens/ai";
 import { countryName, parseAddress, productById, productByKey } from "@notarity-lens/shared";
-import type { AppointmentPayload, InferredField, LensFixture, Timeslot } from "./types";
+import type { InferredField, LensFixture, Timeslot } from "./types";
 
 export function formatCountry(value: unknown) {
   return typeof value === "string" && value ? countryName(value) : "Not known yet";
@@ -10,32 +9,22 @@ export function formatProductName(productId: string) {
   return productById(productId)?.title ?? productId;
 }
 
-export function formatProductKey(key: unknown) {
+function formatProductKey(key: unknown) {
   return typeof key === "string" && key ? (productByKey(key)?.title ?? key) : "Not chosen yet";
 }
 
 export function formatBooleanChoice(value: unknown) {
-  return value === true ? "Yes, needed" : value === false ? "Not needed" : "Not decided";
+  return value === true ? "Yes" : value === false ? "No" : "Not decided";
 }
 
 export function formatFieldValue(field: InferredField) {
-  if (field.value === "" || field.value === undefined || field.value === null) return "Not provided";
+  if (field.value === "" || field.value === undefined || field.value === null) return "Missing";
   if (field.key === "countryOfUse") return formatCountry(field.value);
   if (typeof field.value === "boolean") return formatBooleanChoice(field.value);
   if (field.key === "recommendedProduct" || field.key === "requiredCompanionDocument") {
     return formatProductKey(field.value);
   }
   return String(field.value);
-}
-
-export function formatDocumentKind(kind: string | undefined) {
-  return DOCUMENT_KIND_LABELS[(kind ?? "other") as DocumentKind] ?? DOCUMENT_KIND_LABELS.other;
-}
-
-export function formatDocumentSize(size: number) {
-  if (size >= 1_000_000) return `${(size / 1_000_000).toFixed(1)} MB`;
-  if (size >= 1_000) return `${(size / 1_000).toFixed(1)} KB`;
-  return `${size} B`;
 }
 
 type AddressLike = {
@@ -74,33 +63,24 @@ export function shippingCountry(fixture: LensFixture) {
   );
 }
 
-export function formatParticipants(payload: AppointmentPayload) {
-  return payload.participants.map((participant) => participant.email).join(", ");
+/** Appointment times are shown in the visitor's own time zone. */
+export const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone || "Europe/Vienna";
+
+const slotFormat = (options: Intl.DateTimeFormatOptions, locale = "en-GB") =>
+  new Intl.DateTimeFormat(locale, { timeZone: localZone, ...options });
+
+export function slotDayKey(slot: Timeslot) {
+  return slotFormat({ dateStyle: "short" }, "en-CA").format(new Date(slot.startTime));
 }
 
-export function slotDayKey(slot: Timeslot, timeZone: string) {
-  return new Intl.DateTimeFormat("en-CA", { timeZone, dateStyle: "short" }).format(
-    new Date(slot.startTime),
-  );
+export function formatSlotDay(slot: Timeslot) {
+  return slotFormat({ weekday: "short", day: "numeric", month: "short" }).format(new Date(slot.startTime));
 }
 
-export function formatSlotDay(slot: Timeslot, timeZone: string) {
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone,
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-  }).format(new Date(slot.startTime));
+export function formatSlotTime(slot: Timeslot) {
+  return slotFormat({ hour: "2-digit", minute: "2-digit" }).format(new Date(slot.startTime));
 }
 
-export function formatSlotTime(slot: Timeslot, timeZone: string) {
-  return new Intl.DateTimeFormat("en-GB", {
-    timeZone,
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(slot.startTime));
-}
-
-export function formatSlot(slot: Timeslot, timeZone: string) {
-  return `${formatSlotDay(slot, timeZone)} at ${formatSlotTime(slot, timeZone)}`;
+export function formatSlot(slot: Timeslot) {
+  return `${formatSlotDay(slot)} at ${formatSlotTime(slot)}`;
 }

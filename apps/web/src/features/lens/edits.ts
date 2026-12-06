@@ -1,4 +1,5 @@
 import { countryCodeFromText, productByKey } from "@notarity-lens/shared";
+import { fieldLabel } from "./fields";
 import type { DocumentFactExtraction, FieldStatus, InferredField } from "./types";
 
 /**
@@ -10,20 +11,6 @@ import type { DocumentFactExtraction, FieldStatus, InferredField } from "./types
  */
 
 export type FieldEdit = { key: string; value: string | boolean };
-
-const LABELS: Record<string, string> = {
-  apostille: "Apostille",
-  billingAddress: "Billing/home address",
-  countryOfUse: "Country of use",
-  hardCopy: "Hard copy",
-  participant: "Participant",
-  participantAmbiguity: "Other signers",
-  participantEmail: "Participant email",
-  participantPhone: "Phone number",
-  recommendedProduct: "Recommended product",
-  requiredCompanionDocument: "Required companion document",
-  shippingAddress: "Shipping address",
-};
 
 const PEOPLE_KEYS = new Set([
   "participant",
@@ -59,15 +46,15 @@ function normalise(edit: FieldEdit) {
 function editedField(edit: FieldEdit, existing: InferredField | undefined): InferredField {
   return {
     key: edit.key,
-    label: existing?.label ?? LABELS[edit.key] ?? edit.key,
+    label: existing?.label ?? fieldLabel(edit.key),
     value: normalise(edit),
     status: "edited",
     confidence: undefined,
     // The quotes stay visible: they are what the person overruled.
     evidence: existing?.evidence ?? [],
     explanation: existing?.evidence.length
-      ? "You changed the value Lens read from the document."
-      : "You added this because the documents do not state it.",
+      ? "You changed what Lens read."
+      : "Added by you.",
     requiresConfirmation: false,
   };
 }
@@ -95,13 +82,13 @@ function withProductRules(inference: DocumentFactExtraction): DocumentFactExtrac
     existing ??
     ({
       key: "requiredCompanionDocument",
-      label: LABELS.requiredCompanionDocument,
+      label: fieldLabel("requiredCompanionDocument"),
       value: "nie_personal_data",
       status: uploaded ? "inferred" : "missing",
       evidence: [],
       explanation: uploaded
-        ? "An NIE application always needs the NIE Personal Data form, which is among your documents."
-        : "An NIE application always needs the NIE Personal Data form, and it is not among the uploaded documents. You can still book and hand it in later.",
+        ? "Always required with an NIE application. It is among your documents."
+        : "Always required with an NIE application, and not among your documents. You can book now and hand it in later.",
       requiresConfirmation: !uploaded,
     } as InferredField);
 
@@ -113,11 +100,11 @@ function withProductRules(inference: DocumentFactExtraction): DocumentFactExtrac
       required && inference.apostille?.value !== true
         ? ({
             key: "apostille",
-            label: LABELS.apostille,
+            label: fieldLabel("apostille"),
             value: true,
             status: "inferred",
             evidence: [],
-            explanation: "The NIE number application always includes an apostille.",
+            explanation: "Always included with an NIE application.",
             requiresConfirmation: false,
           } as InferredField)
         : inference.apostille,
@@ -139,7 +126,7 @@ export function applyEdit(inference: DocumentFactExtraction, edit: FieldEdit): D
   if (edit.key === "shippingAddress") return { ...inference, shippingAddress: field };
   if (edit.key === "apostille") return { ...inference, apostille: field };
   if (edit.key === "hardCopy") {
-    // Turning the hard copy on makes the delivery address a required question.
+    // Asking for the paper original makes the delivery address a required question.
     const needsAddress = edit.value === true && !inference.shippingAddress;
     return {
       ...inference,
@@ -147,11 +134,11 @@ export function applyEdit(inference: DocumentFactExtraction, edit: FieldEdit): D
       shippingAddress: needsAddress
         ? ({
             key: "shippingAddress",
-            label: LABELS.shippingAddress,
+            label: fieldLabel("shippingAddress"),
             value: "",
             status: "missing",
             evidence: [],
-            explanation: "Tell us where the paper original should be shipped.",
+            explanation: "Where should the original go?",
             requiresConfirmation: true,
           } as InferredField)
         : inference.shippingAddress,

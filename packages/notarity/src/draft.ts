@@ -144,12 +144,12 @@ export function buildDraft(
   if (!country || countryField.status === "missing") {
     blockers.push({
       field: "countryOfUse",
-      message: "Tell us the country where the notarised document will be used.",
+      message: "Choose the country of use.",
     });
   } else if (countryField.status === "conflict") {
     blockers.push({
       field: "countryOfUse",
-      message: "Choose which country will receive the notarised document.",
+      message: "Choose one country of use.",
     });
   }
 
@@ -160,7 +160,7 @@ export function buildDraft(
   if (!wanted) {
     blockers.push({
       field: "recommendedProduct",
-      message: "Choose the notarisation you need.",
+      message: "Choose a notarisation.",
     });
   }
   if (country) {
@@ -169,7 +169,7 @@ export function buildDraft(
       const offered = route.availableProducts.map((product) => product.title).join(", ");
       blockers.push({
         field: "recommendedProduct",
-        message: `${wanted.title} is not offered for this country in this booking form. Available here: ${offered || "nothing"}.`,
+        message: `${wanted.title} is not offered for this country. Available: ${offered || "nothing"}.`,
       });
     }
   }
@@ -179,16 +179,16 @@ export function buildDraft(
   const email = textValue(inference, "participantEmail");
   const phone = textValue(inference, "participantPhone");
   if (!name || !splitName(name).lastName) {
-    blockers.push({ field: "participant", message: "Add the full name of the person who signs." });
+    blockers.push({ field: "participant", message: "Add the signer's name." });
   }
   if (!EMAIL.test(email)) {
     blockers.push({
       field: "participantEmail",
-      message: "Add the signer's email address for the appointment invitation.",
+      message: "Add the signer's email.",
     });
   }
   if (!phone) {
-    blockers.push({ field: "participantPhone", message: "Add a phone number for the booking." });
+    blockers.push({ field: "participantPhone", message: "Add a phone number." });
   }
 
   // --- billing -------------------------------------------------------------
@@ -196,7 +196,7 @@ export function buildDraft(
   if (!billing.address || !billing.city || !billing.countryCode) {
     blockers.push({
       field: "billingAddress",
-      message: "Add a billing address with street, city and country.",
+      message: "Add a home address: street, city and country.",
     });
   }
 
@@ -204,14 +204,14 @@ export function buildDraft(
   const wantsHardCopy = inference.hardCopy?.value === true;
   const hardCopyPossible = route?.products.some((product) => product.hardCopySupported) ?? false;
   if (wantsHardCopy && route?.offered && !hardCopyPossible) {
-    warnings.push("This product is delivered digitally only, so no hard copy is shipped.");
+    warnings.push("This notarisation is digital only, so no hard copy is shipped.");
   }
   const hardCopy = wantsHardCopy && hardCopyPossible;
   const shipping = parseAddress(inference.shippingAddress?.value);
   if (hardCopy && (!shipping.address || !shipping.city || !shipping.countryCode)) {
     blockers.push({
       field: "shippingAddress",
-      message: "Add the delivery address for the paper original: street, city and country.",
+      message: "Add a delivery address: street, city and country.",
     });
   }
 
@@ -228,7 +228,7 @@ export function buildDraft(
   for (const selection of products) {
     if (!selection.documentsNotReadyYet) continue;
     const title = route.products.find((product) => product.id === selection.id)?.title;
-    warnings.push(`${title} still needs its document. The booking is marked "documents not ready yet".`);
+    warnings.push(`${title} still needs its document. You can hand it in after booking.`);
   }
 
   const { firstName, lastName } = splitName(name);

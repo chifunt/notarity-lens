@@ -52,95 +52,77 @@ await page.goto(baseUrl);
 await shot("01-start");
 await click(page.getByRole("button", { name: "Try the Joshua Timms sample" }));
 
-// 2. Reading.
-await page.getByRole("region", { name: "What we found" }).waitFor();
-await shot("02-reading");
-await click(page.getByRole("button", { name: "Review what we found" }));
-
-// 3. Evidence on the PDF.
+// 2. Country: the evidence on the PDF.
 await page.locator(".lens-pdf-highlight").first().waitFor();
 await pause(900);
-await click(page.getByRole("button", { name: /Show "Spanish tax authorities"/ }).first());
-await shot("03-evidence");
-await click(field("billingAddress").getByRole("button", { name: /350 5th Avenue/ }));
-await pause(900);
-await click(field("participantEmail").getByRole("button", { name: /joshua\.timms@example\.com/ }));
-await pause(1200);
-await shot("03b-evidence-second-document");
-await click(page.getByRole("button", { name: "Continue" }));
-
-// 4. Country roles.
-await page.getByRole("heading", { name: "Where will this notarised document be used?" }).waitFor();
-await shot("04-country");
+await click(page.getByRole("button", { name: /Show "Spanish tax authorities"/ }));
+await shot("02-country");
 await click(page.getByRole("button", { name: "Confirm Spain" }));
 
-// 5. Route.
-await page.getByRole("heading", { name: "Your route for Spain" }).waitFor();
-await shot("05-route");
-await click(page.getByRole("button", { name: "Confirm route" }));
+// 3. Notarisation.
+await page.getByRole("region", { name: "Your booking for Spain" }).waitFor();
+await shot("03-notarisation");
+await click(page.getByRole("button", { name: "Continue" }));
 
-// 6. Cost.
-await page.getByRole("heading", { name: "Cost and next steps" }).waitFor();
-await shot("06-cost");
-await click(page.getByRole("button", { name: "Choose an appointment" }));
-
-// 7. Appointment.
+// 4. Appointment: a quote from the second document.
 await page.getByRole("radiogroup", { name: "Time" }).waitFor();
 await click(page.getByRole("radiogroup", { name: "Time" }).getByRole("radio").nth(3));
-await shot("07-appointment", false);
+await click(field("participantEmail").getByRole("button", { name: /joshua\.timms@example\.com/ }));
+await pause(1200);
+await shot("04-appointment", false);
 await click(page.getByRole("button", { name: "Review booking" }));
 
-// 8. Review.
-await page.getByRole("heading", { name: "Check your answers" }).waitFor();
-await shot("08-review");
-await click(page.getByRole("button", { name: "Show payload" }));
+// 5. Review.
+await page.getByRole("heading", { name: "Review your booking" }).waitFor();
+await shot("05-review");
+await click(page.getByRole("button", { name: "Show the request sent to Notarity" }));
 await pause(600);
 await page.locator("pre").scrollIntoViewIfNeeded();
-await shot("08b-payload", false);
-await click(page.getByRole("button", { name: "Create demo booking request" }));
+await shot("05b-request", false);
+await click(page.getByRole("button", { name: "Create booking request" }));
 
-// 9. Done.
-await page.getByRole("heading", { name: "Demo booking request ready" }).waitFor();
-await shot("09-success");
+// 6. Done.
+await page.getByRole("heading", { name: "Booking request ready" }).waitFor();
+await shot("06-done");
 await pause(1200);
 
 await context.close();
 const video = readdirSync(videoDir).find((file) => file.endsWith(".webm"));
 if (video) renameSync(resolve(videoDir, video), resolve(media, "walkthrough.webm"));
 
-const stills = await browser.newContext({
-  viewport: size,
-  deviceScaleFactor: 1.5,
-  timezoneId: "Europe/Vienna",
-  locale: "en-GB",
-});
-const stillPage = await stills.newPage();
-
 // Stills of the cases where Lens declines to guess.
-const capture = async (sample: string, name: string, prepare: (p: Page) => Promise<void>) => {
-  await stillPage.goto(baseUrl);
-  await stillPage.evaluate(() => sessionStorage.clear());
-  await stillPage.reload();
-  await stillPage.getByRole("button", { name: `Try the ${sample} sample` }).click();
-  await stillPage.getByRole("region", { name: "What we found" }).waitFor();
-  await stillPage.getByRole("button", { name: "Review what we found" }).click();
-  await stillPage.locator(".lens-pdf-highlight").first().waitFor();
-  await prepare(stillPage);
-  await stillPage.evaluate(() => window.scrollTo(0, 0));
-  await stillPage.waitForTimeout(900);
-  await stillPage.screenshot({ path: resolve(media, `${name}.png`) });
+const still = async (
+  sample: string,
+  name: string,
+  prepare: (p: Page) => Promise<void> = async () => {},
+  viewport = size,
+) => {
+  const stills = await browser.newContext({
+    viewport,
+    deviceScaleFactor: 1.5,
+    timezoneId: "Europe/Vienna",
+    locale: "en-GB",
+  });
+  const p = await stills.newPage();
+  await p.goto(baseUrl);
+  await p.getByRole("button", { name: `Try the ${sample} sample` }).click();
+  await p.locator(".lens-pdf-highlight").first().waitFor();
+  await prepare(p);
+  await p.waitForTimeout(900);
+  await p.screenshot({ path: resolve(media, `${name}.png`) });
+  await stills.close();
   console.log(`captured ${name}`);
 };
-await capture("Sofia Rossi", "10-conflict", async (p) => {
-  await p.getByRole("button", { name: /Show "Italian tax authorities"/ }).first().click();
+await still("Sofia Rossi", "07-conflict", async (p) => {
+  await p.getByRole("button", { name: /Show "Italian tax authorities"/ }).click();
 });
-await capture("Noah Chen", "11-missing-country", async (p) => {
+await still("Noah Chen", "08-missing-country");
+await still("Elizabeth Midgley", "09-second-signer", async (p) => {
+  await p.getByRole("button", { name: "Confirm Austria" }).click();
   await p.getByRole("button", { name: "Continue" }).click();
-  await p.getByRole("heading", { name: "Where will this notarised document be used?" }).waitFor();
+  await p.getByRole("radiogroup", { name: "Time" }).waitFor();
 });
-await capture("Elizabeth Midgley", "12-second-signer", async (p) => {
-  await p.getByRole("button", { name: /Show "Sophie Gruber"/ }).first().click();
-});
+await still("Joshua Timms", "10-phone", undefined, { width: 390, height: 844 });
 
 await browser.close();
 console.log(`media written to ${media.replace(`${root}/`, "")}`);

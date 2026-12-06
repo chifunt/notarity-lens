@@ -84,7 +84,7 @@ async function request<T>(base: string, path: string, init?: RequestInit): Promi
 
 type Health = { ok: true; reader?: ReaderInfo; notarity?: "offline" | "live" };
 
-export function apiRuntime(base: string, health: Health): Runtime {
+function apiRuntime(base: string, health: Health): Runtime {
   const post = <T>(path: string, body: unknown) =>
     request<T>(base, path, { method: "POST", body: JSON.stringify(body) });
 

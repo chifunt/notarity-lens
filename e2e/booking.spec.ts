@@ -1,6 +1,6 @@
 import { resolve } from "node:path";
 import { expect, test } from "@playwright/test";
-import { field, openSample, pickFirstSlot, setField, shownPayload, toEvidence, total } from "./helpers";
+import { field, next, openSample, pickFirstSlot, setField, shownRequest, total } from "./helpers";
 
 const NIE_APPLICATION = "UpEJ7raQEKQKFhWn12r2";
 const NIE_PERSONAL_DATA = "xK5IkgPX1LTYdWLFzW8X";
@@ -9,167 +9,144 @@ const FLEXCO = "S3N2zyJENFE0vTjrKTZn";
 
 test("Joshua: two PDFs become a priced, valid NIE booking", async ({ page }) => {
   await openSample(page, "Joshua Timms");
-  const found = page.getByRole("region", { name: "What we found" });
-  await expect(found).toContainText("Spain");
-  await expect(found).toContainText("NIE number application");
-  await expect(found).toContainText("Joshua Timms");
 
-  // Evidence: the cited passages are marked on the PDF itself.
-  await toEvidence(page);
+  // Country: the cited passages are marked on the PDF itself.
+  await expect(field(page, "countryOfUse")).toContainText("Spain");
   await expect(page.locator(".lens-pdf-highlight").first()).toBeVisible();
   expect(await page.locator(".lens-pdf-highlight").count()).toBeGreaterThanOrEqual(6);
-  await page.getByRole("button", { name: /Show "Spanish tax authorities"/ }).first().click();
+  await page.getByRole("button", { name: /Show "Spanish tax authorities"/ }).click();
   await expect(page.locator(".lens-pdf-highlight-active").first()).toBeVisible();
 
-  // A quote from the second document switches the viewer to that document.
+  // Three countries, named for what they are.
+  const others = page.getByRole("region", { name: "Also in your documents" });
+  await expect(others).toContainText("You live inUnited States");
+  await expect(others).toContainText("The hard copy is sent toSpain");
+  await expect(total(page)).toHaveText("€ 580");
+  await next(page, "Confirm Spain").click();
+
+  // Notarisation: the companion product is added by the booking form.
+  const booking = page.getByRole("region", { name: "Your booking for Spain" });
+  await expect(booking).toContainText("NIE Personal Data");
+  await expect(booking).toContainText("Added by the booking form");
+  await expect(field(page, "apostille").getByRole("radio")).toHaveCount(0);
+  await next(page).click();
+
+  // Appointment: no review without a time. A quote from the second document
+  // switches the viewer to that document.
+  await expect(next(page, "Review booking")).toBeDisabled();
   await field(page, "participantEmail").getByRole("button", { name: /joshua\.timms@example\.com/ }).click();
   await expect(page.getByRole("tab", { name: /nie-personal-details/ })).toHaveAttribute("aria-selected", "true");
   await expect(page.locator(".lens-pdf-highlight-active").first()).toBeVisible();
-  await page.getByRole("button", { name: "Continue" }).click();
+  await pickFirstSlot(page);
+  await next(page, "Review booking").click();
 
-  // Country: three roles, three different answers.
-  await expect(page.getByRole("heading", { name: "Where will this notarised document be used?" })).toBeVisible();
-  const roles = page.locator("article").filter({ hasText: /Country of use|Where you live|Where the original is sent/ });
-  await expect(roles.nth(0)).toContainText("Spain");
-  await expect(roles.nth(1)).toContainText("United States");
-  await expect(roles.nth(2)).toContainText("Spain");
-  await page.getByRole("button", { name: "Confirm Spain" }).click();
-
-  // Route: the companion product is added by the booking form.
-  await expect(page.getByRole("heading", { name: "Your route for Spain" })).toBeVisible();
-  await expect(page.getByText("Added automatically")).toBeVisible();
-  await expect(total(page)).toHaveText("€ 580");
-  await page.getByRole("button", { name: "Confirm route" }).click();
-
-  // Cost.
-  await expect(page.getByRole("heading", { name: "Cost and next steps" })).toBeVisible();
+  // Review and create.
+  await expect(page.getByRole("heading", { name: "Review your booking" })).toBeVisible();
+  await expect(page.getByRole("region", { name: "Still needed" })).toHaveCount(0);
   for (const line of ["NIE number application", "NIE Personal Data", "Hard Copy (including shipping)"]) {
     await expect(page.getByRole("region", { name: "Price" })).toContainText(line);
   }
-  await expect(page.getByText("The paper original is shipped to Barcelona")).toBeVisible();
-  await page.getByRole("button", { name: "Choose an appointment" }).click();
-
-  // Appointment: nothing can be reviewed without a time.
-  await expect(page.getByRole("button", { name: "Review booking" })).toBeDisabled();
-  await pickFirstSlot(page);
-  await page.getByRole("button", { name: "Review booking" }).click();
-
-  // Review and submit.
-  await expect(page.getByRole("heading", { name: "Check your answers" })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Still needed" })).toHaveCount(0);
-  const payload = await shownPayload(page);
-  expect(payload.destinationCountry).toBe("ES");
-  expect(payload.confirmedPrice).toBe(580);
-  expect(payload.products).toMatchObject([
+  const request = await shownRequest(page);
+  expect(request.destinationCountry).toBe("ES");
+  expect(request.confirmedPrice).toBe(580);
+  expect(request.products).toMatchObject([
     { id: NIE_APPLICATION, apostille: true, files: ["nie-power-of-attorney-joshua-timms.pdf"] },
     { id: NIE_PERSONAL_DATA, apostille: null, files: ["nie-personal-details-joshua-timms.pdf"] },
   ]);
-  expect(payload.billingDetails).toMatchObject({ city: "New York", stateProvince: "NY", countryCode: "US" });
-  expect(payload.shippingDetails).toMatchObject({ city: "Barcelona", zipCode: "08013", countryCode: "ES" });
-  expect(payload.timeslots).toHaveLength(1);
+  expect(request.billingDetails).toMatchObject({ city: "New York", stateProvince: "NY", countryCode: "US" });
+  expect(request.shippingDetails).toMatchObject({ city: "Barcelona", zipCode: "08013", countryCode: "ES" });
+  expect(request.timeslots).toHaveLength(1);
 
-  await page.getByRole("button", { name: "Create demo booking request" }).click();
-  await expect(page.getByRole("heading", { name: "Demo booking request ready" })).toBeVisible();
-  await expect(page.getByText(/^demo_/)).toBeVisible();
+  await next(page, "Create booking request").click();
+  await expect(page.getByRole("heading", { name: "Booking request ready" })).toBeVisible();
+  await expect(page.getByText("the hard copy is sent to Barcelona")).toBeVisible();
+  await expect(page.getByText(/Reference demo_/)).toBeVisible();
 });
 
 test("Robert: the documents lack contact details, so Lens asks for exactly those", async ({ page }) => {
   await openSample(page, "Robert Stevens");
-  await toEvidence(page);
-
   await expect(field(page, "countryOfUse")).toContainText("Lithuania");
-  await expect(field(page, "participantEmail")).toContainText("Add the signer's email address");
-  await expect(field(page, "participantPhone")).toContainText("Add a phone number");
+  await expect(total(page)).toHaveText("–");
+  await next(page, "Confirm Lithuania").click();
+  await next(page).click();
 
+  // The step cannot be left while its facts are missing, and the bar says why.
+  await pickFirstSlot(page);
+  await expect(next(page, "Review booking")).toBeDisabled();
+  await expect(page.getByText("Add the signer's email.")).toBeVisible();
   await setField(page, "participantEmail", "robert.stevens@example.com");
+  await expect(page.getByText("Add a phone number.")).toBeVisible();
   await setField(page, "participantPhone", "+370 600 12345");
   await expect(field(page, "participantPhone")).toContainText("+37060012345");
-  await expect(field(page, "participantEmail")).not.toContainText("Add the signer's email address");
-
-  await page.getByRole("button", { name: "Continue" }).click();
   await expect(total(page)).toHaveText("€ 120");
-  await page.getByRole("button", { name: "Confirm Lithuania" }).click();
-  await page.getByRole("button", { name: "Confirm route" }).click();
-  await page.getByRole("button", { name: "Choose an appointment" }).click();
-  await pickFirstSlot(page);
-  await page.getByRole("button", { name: "Review booking" }).click();
+  await next(page, "Review booking").click();
 
-  const payload = await shownPayload(page);
-  expect(payload.products).toMatchObject([{ id: SIGNATURE, apostille: false }]);
-  expect(payload.hardCopy.hardCopy).toBe(false);
-  expect(payload.shippingDetails).toBeUndefined();
-  expect(payload.billingDetails).toMatchObject({ city: "Kaunas", zipCode: "44148", countryCode: "LT" });
-  await expect(page.getByRole("button", { name: "Create demo booking request" })).toBeEnabled();
+  const request = await shownRequest(page);
+  expect(request.products).toMatchObject([{ id: SIGNATURE, apostille: false }]);
+  expect(request.hardCopy.hardCopy).toBe(false);
+  expect(request.shippingDetails).toBeUndefined();
+  expect(request.billingDetails).toMatchObject({ city: "Kaunas", zipCode: "44148", countryCode: "LT" });
+  await expect(next(page, "Create booking request")).toBeEnabled();
 });
 
 test("Noah: a missing country of use is asked for, never taken from the home address", async ({ page }) => {
   await openSample(page, "Noah Chen");
-  await expect(page.getByRole("region", { name: "What we found" })).toContainText("Not known yet");
-  await toEvidence(page);
-  await page.getByRole("button", { name: "Continue" }).click();
-
-  await expect(field(page, "countryOfUse")).toContainText("Canada as a home address");
-  await expect(page.getByRole("button", { name: "Continue" })).toBeDisabled();
-  await expect(page.getByRole("region", { name: "Price" })).toContainText("Not priced yet");
+  await expect(field(page, "countryOfUse")).toContainText("Missing");
+  await expect(field(page, "countryOfUse")).toContainText("home address in Canada");
+  await expect(next(page)).toBeDisabled();
+  await expect(total(page)).toHaveText("–");
 
   await setField(page, "countryOfUse", "Germany");
   await expect(total(page)).toHaveText("€ 120");
-  await expect(page.getByRole("button", { name: "Confirm Germany" })).toBeEnabled();
+  await expect(next(page, "Confirm Germany")).toBeEnabled();
 });
 
 test("Sofia: two receiving authorities are a conflict the person resolves", async ({ page }) => {
   await openSample(page, "Sofia Rossi");
-  await toEvidence(page);
   const country = field(page, "countryOfUse");
-  await expect(country).toContainText("Needs attention");
-  await expect(country).toContainText("both Spain and Italy");
-  await expect(country).toContainText("Choose which country will receive");
+  await expect(country).toContainText("authorities in both Spain and Italy");
+  await expect(next(page)).toBeDisabled();
 
-  await setField(page, "countryOfUse", "Italy");
-  await expect(country).toContainText("Edited by you");
-  await expect(country).not.toContainText("Choose which country will receive");
+  await country.getByRole("button", { name: "Italy", exact: true }).click();
+  await expect(country).toContainText("Changed by you");
+  await expect(next(page, "Confirm Italy")).toBeEnabled();
 });
 
 test("Kenji: the missing NIE companion form is noticed and carried into the booking", async ({ page }) => {
   await openSample(page, "Kenji Tanaka");
-  await toEvidence(page);
-  await expect(field(page, "requiredCompanionDocument")).toContainText("not among the uploaded documents");
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("button", { name: "Confirm Spain" }).click();
-
-  await expect(page.getByText("Document still to be handed in")).toBeVisible();
-  await page.getByRole("button", { name: "Confirm route" }).click();
-  await page.getByRole("button", { name: "Choose an appointment" }).click();
+  await next(page, "Confirm Spain").click();
+  await expect(field(page, "requiredCompanionDocument")).toContainText("not among your documents");
+  await expect(page.getByText("Document to hand in later")).toBeVisible();
+  await next(page).click();
   await pickFirstSlot(page);
-  await page.getByRole("button", { name: "Review booking" }).click();
+  await next(page, "Review booking").click();
 
-  const payload = await shownPayload(page);
-  expect(payload.products[1]).toMatchObject({ id: NIE_PERSONAL_DATA, documentsNotReadyYet: true, files: [] });
-  expect(payload.shippingDetails).toMatchObject({ city: "Valencia", countryCode: "ES" });
+  const request = await shownRequest(page);
+  expect(request.products[1]).toMatchObject({ id: NIE_PERSONAL_DATA, documentsNotReadyYet: true, files: [] });
+  expect(request.shippingDetails).toMatchObject({ city: "Valencia", countryCode: "ES" });
 });
 
 test("Elizabeth: a second signer found in the deed joins the appointment", async ({ page }) => {
   await openSample(page, "Elizabeth Midgley");
-  await toEvidence(page);
-  await expect(field(page, "participantAmbiguity")).toContainText("Sophie Gruber");
-  await setField(page, "participantEmail", "elizabeth@example.com");
-  await setField(page, "participantPhone", "+44 7911 123456");
-  await page.getByRole("button", { name: "Continue" }).click();
-  await page.getByRole("button", { name: "Confirm Austria" }).click();
-  await expect(page.getByRole("heading", { name: "Your route for Austria" })).toBeVisible();
-  await page.getByRole("button", { name: "Confirm route" }).click();
-  await page.getByRole("button", { name: "Choose an appointment" }).click();
+  await next(page, "Confirm Austria").click();
+  await expect(page.getByRole("region", { name: "Your booking for Austria" })).toContainText("FlexCo");
+  // A FlexCo deed has no apostille or hard copy to decide.
+  await expect(field(page, "apostille")).toHaveCount(0);
+  await expect(field(page, "hardCopy")).toHaveCount(0);
+  await next(page).click();
 
-  await expect(page.getByText("Your document also names Sophie Gruber")).toBeVisible();
+  await expect(page.getByText("Sophie Gruber also signs.")).toBeVisible();
   await page.getByLabel("Email of another signer").fill("sophie.gruber@example.com");
   await page.getByRole("button", { name: "Add signer" }).click();
+  await setField(page, "participantEmail", "elizabeth@example.com");
+  await setField(page, "participantPhone", "+44 7911 123456");
   await pickFirstSlot(page);
-  await page.getByRole("button", { name: "Review booking" }).click();
+  await next(page, "Review booking").click();
 
-  const payload = await shownPayload(page);
-  expect(payload.destinationCountry).toBe("AT");
-  expect(payload.products).toMatchObject([{ id: FLEXCO, apostille: null }]);
-  expect(payload.participants).toEqual([
+  const request = await shownRequest(page);
+  expect(request.destinationCountry).toBe("AT");
+  expect(request.products).toMatchObject([{ id: FLEXCO, apostille: null }]);
+  expect(request.participants).toEqual([
     { email: "elizabeth@example.com", client: true, supervisor: false },
     { email: "sophie.gruber@example.com", client: false, supervisor: false },
   ]);
@@ -177,24 +154,23 @@ test("Elizabeth: a second signer found in the deed joins the appointment", async
 
 test("a correction is checked against the booking form, and the price follows", async ({ page }) => {
   await openSample(page, "Joshua Timms");
-  await toEvidence(page);
-  await page.getByRole("button", { name: "Continue" }).click();
 
   // An NIE application cannot be booked for Germany.
   await setField(page, "countryOfUse", "Germany");
-  await expect(page.getByRole("region", { name: "Price" })).toContainText("not offered for this country");
-  await page.getByRole("button", { name: "Confirm Germany" }).click();
+  await expect(total(page)).toHaveText("–");
+  await next(page, "Confirm Germany").click();
+  await expect(field(page, "recommendedProduct")).toContainText("Available: Signature notarisation");
+  await expect(next(page)).toBeDisabled();
 
-  await expect(field(page, "recommendedProduct")).toContainText("Available here: Signature notarisation");
   await setField(page, "recommendedProduct", "Signature notarisation");
   await expect(field(page, "requiredCompanionDocument")).toHaveCount(0);
   // Signature notarisation with apostille and hard copy, from the demo price list.
   await expect(total(page)).toHaveText("€ 240");
 
-  await setField(page, "hardCopy", "Not needed");
-  await setField(page, "apostille", "Not needed");
+  await setField(page, "hardCopy", "No");
+  await expect(field(page, "shippingAddress")).toHaveCount(0);
+  await setField(page, "apostille", "No");
   await expect(total(page)).toHaveText("€ 120");
-  await expect(field(page, "shippingAddress")).toHaveCount(1);
 });
 
 test("an uploaded PDF goes through the same pipeline, and other files are refused", async ({ page }) => {
@@ -210,28 +186,31 @@ test("an uploaded PDF goes through the same pipeline, and other files are refuse
 
   await page.getByTestId("pdf-input").setInputFiles(resolve(samples, "amara/signature-specimen-amara-okafor.pdf"));
   await page.getByRole("button", { name: "Read 1 document" }).click();
-  const found = page.getByRole("region", { name: "What we found" });
-  await expect(found).toContainText("Germany");
-  await expect(found).toContainText("Amara Okafor");
-
-  await toEvidence(page);
-  await expect(field(page, "countryOfUse")).toContainText("Found in document");
-  await expect(field(page, "apostille")).toContainText("Not needed");
+  await expect(field(page, "countryOfUse")).toContainText("Germany");
+  await expect(field(page, "countryOfUse")).toContainText("names Germany as the country of use");
   await expect(page.locator(".lens-pdf-highlight").first()).toBeVisible();
+  await next(page, "Confirm Germany").click();
+  await expect(field(page, "apostille").getByRole("radio", { name: "No" })).toHaveAttribute("aria-checked", "true");
 });
 
 test("a booking in progress survives a reload", async ({ page }) => {
   await openSample(page, "Amara Okafor");
-  await toEvidence(page);
+  await next(page, "Confirm Germany").click();
+  await next(page).click();
   await page.reload();
-  await expect(page.getByRole("heading", { name: "Check what we read" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Who signs, and when" })).toBeVisible();
   await expect(field(page, "participant")).toContainText("Amara Okafor");
   await expect(page.locator(".lens-pdf-highlight").first()).toBeVisible();
+
+  // The start page offers the way back in.
+  await page.getByRole("link", { name: "Notarity" }).click();
+  await page.getByRole("link", { name: /Amara Okafor is in progress/ }).click();
+  await expect(page.getByRole("heading", { name: "Where will the document be used?" })).toBeVisible();
 });
 
 test("steps without a booking point back to the start", async ({ page }) => {
-  await page.goto("/#/lens/review");
-  await expect(page.getByRole("heading", { name: "No documents loaded yet" })).toBeVisible();
-  await page.getByRole("link", { name: "Go to the start" }).click();
-  await expect(page.getByRole("heading", { name: "Upload your document" })).toBeVisible();
+  await page.goto("/#/review");
+  await expect(page.getByRole("heading", { name: "No documents yet" })).toBeVisible();
+  await page.getByRole("link", { name: "Choose a document" }).click();
+  await expect(page.getByRole("heading", { name: "Book a notary from your document" })).toBeVisible();
 });

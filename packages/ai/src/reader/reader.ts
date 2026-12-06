@@ -138,6 +138,7 @@ function field<T>(input: {
   evidence?: EvidenceRef[];
   explanation: string;
   requiresConfirmation?: boolean;
+  options?: string[];
 }): InferredField<T> {
   const evidence = input.evidence ?? [];
   const confidences = evidence.flatMap((item) =>
@@ -158,6 +159,7 @@ function field<T>(input: {
       (input.status === "needs_review" ||
         input.status === "conflict" ||
         input.status === "missing"),
+    ...(input.options ? { options: input.options } : {}),
   };
 }
 
@@ -366,7 +368,7 @@ function inferCountryOfUse(
       status: "missing",
       evidence: [evidenceAt(page, match.index, match.index + match[0].length, "country-missing", 0.9)],
       explanation:
-        "The document itself says the country of use is not stated. Tell us where the notarised document will be used or accepted.",
+        "The document says its country of use is not stated.",
     });
   }
 
@@ -410,15 +412,13 @@ function inferCountryOfUse(
       status: "missing",
       evidence: [],
       explanation: residence
-        ? `The document shows ${countryName(residence.code)} as a home address, but it does not say where the notarised document will be used. Tell us the country where it will be presented.`
-        : "The document does not say where the notarised document will be used. Tell us the country where it will be presented.",
+        ? `The document gives a home address in ${countryName(residence.code)} but never says where it will be used.`
+        : "The document never says where it will be used.",
     });
   }
 
   const evidence = uniqueEvidence(top.evidence);
-  const quotes = evidence.map((item) => `"${item.quote}"`);
-  const because = `We suggest ${countryName(top.code)} because the document mentions ${listNames(quotes)}.`;
-  const tail = elsewhereNote ? ` ${elsewhereNote}, not where the document will be used.` : "";
+  const tail = elsewhereNote ? ` ${elsewhereNote}, not where the document is used.` : "";
 
   const strong = (code: string) =>
     mentions.some(
@@ -440,8 +440,9 @@ function inferCountryOfUse(
       ...base,
       value: top.code,
       status: "conflict",
+      options: [top.code, second.code],
       evidence: uniqueEvidence([...top.evidence.slice(0, 2), ...second.evidence.slice(0, 2)]),
-      explanation: `The document points to both ${countryName(top.code)} and ${countryName(second.code)} as places where it could be used. Choose the country whose authority, bank or registry will receive it.`,
+      explanation: `The document names authorities in both ${countryName(top.code)} and ${countryName(second.code)}. Choose the one that will receive it.`,
     });
   }
 
@@ -454,8 +455,8 @@ function inferCountryOfUse(
     status: explicit ? "inferred" : "needs_review",
     evidence,
     explanation: explicit
-      ? `The document states ${countryName(top.code)} as the country where it will be used.${tail}`
-      : `${because}${tail} Please confirm this is where the notarised document will be used or accepted.`,
+      ? `The document names ${countryName(top.code)} as the country of use.${tail}`
+      : `These passages point to ${countryName(top.code)}.${tail}`,
     requiresConfirmation: true,
   });
 }
@@ -777,12 +778,12 @@ export function readDocuments(documents: ExtractedDocument[]): ReadResult {
     products.push(
       field({
         key: "recommendedProduct",
-        label: "Recommended product",
+        label: "Notarisation",
         value: route.key,
         status: "inferred",
         evidence: uniqueEvidence(route.evidence, 2),
         explanation:
-          "The document is about obtaining a Spanish foreigner identity number (NIE), which Notarity books as the NIE number application.",
+          "A power of attorney to apply for a Spanish foreigner identity number (NIE).",
       }),
     );
     const companion = byKind("nie_personal_data")[0];
@@ -790,20 +791,20 @@ export function readDocuments(documents: ExtractedDocument[]): ReadResult {
       companion
         ? field({
             key: "requiredCompanionDocument",
-            label: "Required companion document",
+            label: "Companion document",
             value: "nie_personal_data",
             status: "inferred",
             evidence: companion.evidence ? [companion.evidence] : [],
-            explanation: `An NIE application always needs the NIE Personal Data form. We found it in ${companion.document.canonicalName || companion.document.filename}.`,
+            explanation: `Always required with an NIE application. Found in ${companion.document.canonicalName || companion.document.filename}.`,
           })
         : field({
             key: "requiredCompanionDocument",
-            label: "Required companion document",
+            label: "Companion document",
             value: "nie_personal_data",
             status: "missing",
             evidence: [],
             explanation:
-              "An NIE application always needs the NIE Personal Data form, and it is not among the uploaded documents. You can still book and hand it in later.",
+              "Always required with an NIE application, and not among your documents. You can book now and hand it in later.",
             requiresConfirmation: true,
           }),
     );
@@ -811,12 +812,12 @@ export function readDocuments(documents: ExtractedDocument[]): ReadResult {
     products.push(
       field({
         key: "recommendedProduct",
-        label: "Recommended product",
+        label: "Notarisation",
         value: route.key,
         status: "inferred",
         evidence: uniqueEvidence(route.evidence, 2),
         explanation:
-          "These are articles of association for an Austrian flexible company, which Notarity books as a FlexCo incorporation.",
+          "Articles of association for an Austrian flexible company (FlexCo).",
       }),
     );
   } else if (route) {
@@ -830,13 +831,13 @@ export function readDocuments(documents: ExtractedDocument[]): ReadResult {
     products.push(
       field({
         key: "recommendedProduct",
-        label: "Recommended product",
+        label: "Notarisation",
         value: route.key,
         status: route.known ? "inferred" : "needs_review",
         evidence: uniqueEvidence(route.evidence, 2),
         explanation: route.known
-          ? `This is a document you sign before a notary (${listNames(kindLabels)}), which Notarity books as a signature notarisation.`
-          : "We could not recognise a specific document type. A signature notarisation is the general product for a document you sign before a notary; please check it fits.",
+          ? `A document you sign before a notary: ${listNames(kindLabels)}.`
+          : "The document type was not recognised. A signature notarisation covers any document you sign before a notary.",
       }),
     );
   }
@@ -864,13 +865,13 @@ export function readDocuments(documents: ExtractedDocument[]): ReadResult {
     people.push(
       field({
         key: "participant",
-        label: "Participant",
+        label: "Signer",
         value: primary.name,
         status: "inferred",
         evidence: [primary.nameEvidence],
         explanation: primary.roleLabel && primary.roleLabel !== "signature line"
-          ? `${primary.name} is named as the ${primary.roleLabel.toLowerCase()}, the person who signs before the notary.`
-          : `${primary.name} appears as the person who signs this document.`,
+          ? `Named as the ${primary.roleLabel.toLowerCase()}, who signs before the notary.`
+          : "Signs the document.",
       }),
     );
   }
@@ -880,11 +881,11 @@ export function readDocuments(documents: ExtractedDocument[]): ReadResult {
     people.push(
       field({
         key: "participantEmail",
-        label: "Participant email",
+        label: "Email",
         value: email.match[0],
         status: "inferred",
         evidence: [email.evidence],
-        explanation: "This email address appears in the documents. Notarity sends the appointment invitation to it.",
+        explanation: "Notarity sends the invitation here.",
       }),
     );
   }
@@ -894,11 +895,11 @@ export function readDocuments(documents: ExtractedDocument[]): ReadResult {
     people.push(
       field({
         key: "participantPhone",
-        label: "Phone number",
+        label: "Phone",
         value: phone.match[0].replace(/[ ()./-]/g, ""),
         status: "inferred",
         evidence: [phone.evidence],
-        explanation: "This phone number appears in the documents.",
+        explanation: "",
       }),
     );
   }
@@ -913,7 +914,7 @@ export function readDocuments(documents: ExtractedDocument[]): ReadResult {
         value: listNames(coSigners.map((party) => party.name)),
         status: "needs_review",
         evidence: coSigners.map((party) => party.nameEvidence),
-        explanation: `${listNames(coSigners.map((party) => party.name))} also ${coSigners.length === 1 ? "signs" : "sign"} this document. Everyone who signs must join the appointment and verify their identity, so add their email on the appointment step.`,
+        explanation: `Also ${coSigners.length === 1 ? "signs" : "sign"} the document. Everyone who signs joins the appointment.`,
       }),
     );
   } else if (ambiguity) {
@@ -925,7 +926,7 @@ export function readDocuments(documents: ExtractedDocument[]): ReadResult {
         status: "needs_review",
         evidence: [ambiguity.evidence],
         explanation:
-          "The document suggests another person may also need to sign. Everyone who signs must join the appointment.",
+          "Another person may also need to sign. Everyone who signs joins the appointment.",
       }),
     );
   }
@@ -934,15 +935,15 @@ export function readDocuments(documents: ExtractedDocument[]): ReadResult {
   const billingAddress = billingSource
     ? field({
         key: "billingAddress",
-        label: "Billing/home address",
+        label: "Home address",
         value: billingSource.value,
         status: "inferred" as FieldStatus,
         evidence: billingSource.evidence ? [billingSource.evidence] : [],
         explanation: (() => {
           const country = parseAddress(billingSource.value).countryCode;
           return country && countryOfUse.value && country !== countryOfUse.value
-            ? `This is where you live and pay from. ${countryName(country)} is your home country, not the country of use.`
-            : "This is the signer's home address, used for billing.";
+            ? "Where you live. Used for billing only."
+            : "Used for billing.";
         })(),
       })
     : undefined;
@@ -958,7 +959,7 @@ export function readDocuments(documents: ExtractedDocument[]): ReadResult {
       value: false,
       status: "inferred",
       evidence: [apostilleNo.evidence],
-      explanation: "The document says an apostille is not required.",
+      explanation: "The document says none is required.",
     });
   } else if (route?.key === "nie_number_application") {
     apostille = field({
@@ -968,7 +969,7 @@ export function readDocuments(documents: ExtractedDocument[]): ReadResult {
       status: "inferred",
       evidence: apostilleYes ? [apostilleYes.evidence] : [],
       explanation:
-        "The NIE number application always includes an apostille, so Spanish authorities can accept a deed notarised abroad.",
+        "Always included with an NIE application.",
     });
   } else if (apostilleYes) {
     apostille = field({
@@ -977,7 +978,7 @@ export function readDocuments(documents: ExtractedDocument[]): ReadResult {
       value: true,
       status: "needs_review",
       evidence: [apostilleYes.evidence],
-      explanation: "The document mentions an apostille. Please confirm you need one.",
+      explanation: "The document mentions one.",
     });
   } else if (route?.key === "signature_notarisation") {
     const home = billingSource ? parseAddress(billingSource.value).countryCode : undefined;
@@ -989,8 +990,8 @@ export function readDocuments(documents: ExtractedDocument[]): ReadResult {
       status: abroad ? "needs_review" : "inferred",
       evidence: [],
       explanation: abroad
-        ? "The document does not mention an apostille. Authorities often ask for one when a document is used in another country, so check with the receiving authority."
-        : "The document does not mention an apostille.",
+        ? "Not mentioned in the document. Authorities abroad often ask for one, so check with yours."
+        : "Not mentioned in the document.",
       requiresConfirmation: false,
     });
   }
@@ -1015,7 +1016,7 @@ export function readDocuments(documents: ExtractedDocument[]): ReadResult {
       value: true,
       status: "needs_review",
       evidence: [hardCopyYes.evidence],
-      explanation: "The document asks for a physical original. Please confirm you want it shipped.",
+      explanation: "The document asks for the original.",
     });
   } else if (route?.key === "nie_number_application") {
     hardCopy = field({
@@ -1025,7 +1026,7 @@ export function readDocuments(documents: ExtractedDocument[]): ReadResult {
       status: "needs_review",
       evidence: [],
       explanation:
-        "The documents do not say it, but an NIE application is normally filed in person with the paper original, so a hard copy is usually needed. Please confirm.",
+        "Not stated, but an NIE application is normally filed in person with the original.",
     });
   } else if (route) {
     hardCopy = field({
@@ -1035,7 +1036,7 @@ export function readDocuments(documents: ExtractedDocument[]): ReadResult {
       status: "inferred",
       evidence: [],
       explanation:
-        "Nothing in the document asks for a paper original, so the notarised document is delivered digitally. Change this if the receiving authority wants the original.",
+        "Not asked for in the document. Delivery is digital.",
       requiresConfirmation: false,
     });
   }
@@ -1049,30 +1050,30 @@ export function readDocuments(documents: ExtractedDocument[]): ReadResult {
       const start = explicit.match.index + explicit.match[0].indexOf(explicit.match[1] ?? "");
       shippingAddress = field({
         key: "shippingAddress",
-        label: "Shipping address",
+        label: "Delivery address",
         value: explicitValue,
         status: "needs_review",
         evidence: [evidenceAt(explicit.page, start, start + (explicit.match[1] ?? "").length, "shipping", 0.85)],
-        explanation: "The document names this address for the paper original. Please confirm.",
+        explanation: "Named in the document for the original.",
       });
     } else if (representative?.address) {
       shippingAddress = field({
         key: "shippingAddress",
-        label: "Shipping address",
+        label: "Delivery address",
         value: representative.address,
         status: "needs_review",
         evidence: representative.addressEvidence ? [representative.addressEvidence] : [],
-        explanation: `${representative.name} is your ${representative.roleLabel?.toLowerCase() ?? "representative"} and will hand in the original, so we suggest shipping it to their address. Please confirm or change it.`,
+        explanation: `${representative.name}, your ${representative.roleLabel?.toLowerCase() ?? "representative"}, files the original, so it goes to their address.`,
       });
     } else {
       shippingAddress = field({
         key: "shippingAddress",
-        label: "Shipping address",
+        label: "Delivery address",
         value: "",
         status: "missing",
         evidence: [],
         explanation:
-          "The documents do not give a full delivery address. Tell us where the paper original should be shipped.",
+          "No full delivery address in the documents.",
       });
     }
   }

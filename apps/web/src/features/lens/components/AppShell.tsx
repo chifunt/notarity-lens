@@ -1,83 +1,126 @@
 import type { ReactNode } from "react";
-import { Cpu, Info, Sparkles } from "lucide-react";
+import { Link, useLocation } from "react-router-dom";
+import { Check } from "lucide-react";
+import { cn } from "@/lib/cn";
+import { DONE_PATH, steps } from "../steps";
 import { useLensStore } from "../store";
-import { TopStepper } from "./TopStepper";
 
-function EngineBadge() {
-  const engine = useLensStore((state) => state.engine);
-  const llm = engine.reader.kind === "llm";
-  const Icon = llm ? Sparkles : Cpu;
-  const reader = llm
-    ? `Read by ${engine.reader.model ?? "a language model"}, quotes verified`
-    : engine.runtime === "browser"
-      ? "Read on this device, nothing uploaded"
-      : "Read by the rule-based reader";
-  const notarity = engine.notarity === "live" ? "Notarity staging" : "Demo booking";
+function Stepper() {
+  const { pathname } = useLocation();
+  const done = pathname === DONE_PATH;
+  const current = done ? steps.length : Math.max(0, steps.findIndex((step) => step.path === pathname));
+  const label = steps[current]?.label;
 
   return (
-    <div
-      className="flex min-w-0 items-center gap-2 text-xs text-muted-foreground"
-      title={engine.reader.warning}
+    <nav aria-label="Progress" className="min-w-0 flex-1">
+      <p className="text-right text-xs text-muted-foreground md:hidden">
+        {label ? `Step ${current + 1} of ${steps.length}: ${label}` : "Done"}
+      </p>
+      <ol className="hidden items-center justify-center gap-1 md:flex">
+        {steps.map((step, index) => {
+          const passed = index < current;
+          const active = index === current;
+          const content = (
+            <>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "flex h-6 w-6 items-center justify-center rounded-full text-xs font-semibold",
+                  active && "bg-primary text-primary-foreground",
+                  passed && "bg-primary/10 text-primary",
+                  !active && !passed && "bg-muted text-muted-foreground",
+                )}
+              >
+                {passed ? <Check className="h-3.5 w-3.5" /> : index + 1}
+              </span>
+              <span className={cn("text-sm", active ? "font-semibold text-foreground" : "text-muted-foreground")}>
+                {step.label}
+              </span>
+            </>
+          );
+          return (
+            <li key={step.path} className="flex items-center gap-1">
+              {index > 0 ? <span aria-hidden="true" className="mx-1 h-px w-5 bg-border lg:w-8" /> : null}
+              {passed && !done ? (
+                <Link
+                  to={step.path}
+                  className="flex items-center gap-2 rounded-md px-1.5 py-1 hover:bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+                >
+                  {content}
+                </Link>
+              ) : (
+                <span aria-current={active ? "step" : undefined} className="flex items-center gap-2 px-1.5 py-1">
+                  {content}
+                </span>
+              )}
+            </li>
+          );
+        })}
+      </ol>
+    </nav>
+  );
+}
+
+/** Says who read the documents and that nothing is sent, so the demo never overclaims. */
+function DemoNote() {
+  const engine = useLensStore((state) => state.engine);
+  const reader =
+    engine.reader.kind === "llm"
+      ? `Read by ${engine.reader.model ?? "a language model"}, quotes checked.`
+      : engine.runtime === "browser"
+        ? "Your documents are read in this browser and never uploaded."
+        : "Read by the rule-based reader.";
+  return (
+    <span
+      title={`${reader} No booking is sent to Notarity.${engine.reader.warning ? ` ${engine.reader.warning}` : ""}`}
+      className="shrink-0 rounded-full bg-muted px-2.5 py-1 text-xs font-medium text-muted-foreground"
     >
-      <Icon className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-      <span className="hidden truncate md:inline">{reader}</span>
-      <span className="rounded-full bg-lens-surface-muted px-2 py-0.5 font-medium text-foreground/80">
-        {notarity}
-      </span>
-    </div>
+      Demo<span className="hidden xl:inline">: nothing is sent</span>
+    </span>
   );
 }
 
 export function AppShell({
   children,
-  rightRail,
+  bar,
 }: {
   children: ReactNode;
-  rightRail?: ReactNode;
+  /** The step's actions, kept at the bottom of the window. */
+  bar?: ReactNode;
 }) {
   return (
-    <div className="flex min-h-screen flex-col bg-background text-foreground">
-      <div className="bg-foreground text-primary-foreground">
-        <p className="mx-auto flex w-full max-w-[1480px] items-center gap-2 px-4 py-1.5 text-xs sm:px-6">
-          <Info className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-          <span>
-            Prototype from START Hack Vienna 2026, built for Notarity's challenge. Not an official
-            Notarity product: nothing you do here creates a real booking.
-          </span>
-        </p>
-      </div>
-      <header className="lens-shell-chrome border-b border-border bg-card">
-        <div className="mx-auto flex w-full max-w-[1480px] items-center justify-between gap-4 px-4 py-3 sm:px-6">
-          <div className="flex min-w-0 items-center gap-3">
-            <img
-              src={`${import.meta.env.BASE_URL}notarity-logo-name.svg`}
-              alt="Notarity"
-              className="h-8 w-auto shrink-0"
-            />
-            <span className="hidden rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary sm:inline-flex">
-              Lens
-            </span>
-          </div>
-          <EngineBadge />
+    <div className="flex min-h-screen flex-col">
+      <header className="border-b border-border bg-card">
+        <div className="mx-auto flex w-full max-w-[1400px] items-center gap-4 px-4 py-3 sm:px-6">
+          <Link to="/" className="flex shrink-0 items-center gap-2 rounded-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
+            <img src={`${import.meta.env.BASE_URL}notarity-logo-name.svg`} alt="Notarity" className="h-7 w-auto" />
+            <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">Lens</span>
+          </Link>
+          <Stepper />
+          <DemoNote />
         </div>
       </header>
-      <TopStepper />
-      <main className="mx-auto w-full max-w-[1480px] flex-1 px-4 py-6 sm:px-6 sm:py-8">
-        {rightRail ? (
-          <div className="grid grid-cols-1 gap-6 lg:grid-cols-[minmax(0,1fr)_340px] lg:gap-8">
-            <div className="lens-screen-enter min-w-0">{children}</div>
-            <aside className="lens-right-rail lg:sticky lg:top-6 lg:self-start">{rightRail}</aside>
+      <main className="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6 sm:px-6 sm:py-8">{children}</main>
+      {bar ? (
+        <div className="sticky bottom-0 z-10 border-t border-border bg-card">
+          <div className="mx-auto flex w-full max-w-[1400px] flex-wrap items-center justify-between gap-x-4 gap-y-2 px-4 py-3 sm:px-6">
+            {bar}
           </div>
-        ) : (
-          <div className="lens-screen-enter">{children}</div>
-        )}
-      </main>
-      <footer className="border-t border-border bg-primary text-primary-foreground/80">
-        <div className="mx-auto flex w-full max-w-[1480px] flex-col items-start justify-between gap-1 px-4 py-4 text-xs sm:flex-row sm:items-center sm:px-6">
-          <span>Notarity Lens. The document becomes the booking path.</span>
-          <span>Nothing is submitted until you confirm.</span>
         </div>
-      </footer>
+      ) : (
+        <footer className="border-t border-border">
+          <p className="mx-auto w-full max-w-[1400px] px-4 py-4 text-xs text-muted-foreground sm:px-6">
+            A prototype built for Notarity's challenge at START Hack Vienna 2026. Not an official
+            Notarity product.{" "}
+            <a
+              href="https://github.com/chifunt/notarity-lens"
+              className="font-medium text-foreground underline underline-offset-2"
+            >
+              Source on GitHub
+            </a>
+          </p>
+        </footer>
+      )}
     </div>
   );
 }

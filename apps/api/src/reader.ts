@@ -15,7 +15,7 @@ import {
 } from "@notarity-lens/shared";
 import type { ApiConfig } from "./config.js";
 
-export type ReaderInfo = {
+type ReaderInfo = {
   kind: "rules" | "llm";
   model?: string;
   warning?: string;

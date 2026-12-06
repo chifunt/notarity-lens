@@ -4,28 +4,37 @@ import { expect, type Page } from "@playwright/test";
 export async function openSample(page: Page, name: string) {
   await page.goto("/");
   await page.getByRole("button", { name: `Try the ${name} sample` }).click();
-  await expect(page.getByRole("region", { name: "What we found" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Where will the document be used?" })).toBeVisible();
 }
 
-export async function toEvidence(page: Page) {
-  await page.getByRole("button", { name: "Review what we found" }).click();
-  await expect(page.getByRole("heading", { name: "Check what we read" })).toBeVisible();
-}
-
-/** The card of one fact, by its field key. */
+/** The block of one fact, by its field key. */
 export function field(page: Page, key: string) {
   return page.locator(`[data-field="${key}"]`);
 }
 
-/** Edits a fact on the current screen: a typed value or a select choice. */
+/** Edits a fact on the current step: a typed value, a choice, or Yes/No. */
 export async function setField(page: Page, key: string, value: string) {
-  const card = field(page, key);
-  await card.getByRole("button", { name: /^(Edit|Add|Choose|Decide)/ }).click();
-  const select = card.locator("select");
-  if (await select.count()) await select.selectOption({ label: value });
-  else await card.locator("input").fill(value);
-  await card.getByRole("button", { name: "Save" }).click();
-  await expect(card.getByRole("button", { name: "Save" })).toHaveCount(0);
+  const block = field(page, key);
+  const yesNo = block.getByRole("radio", { name: value, exact: true });
+  if (await yesNo.count()) {
+    await yesNo.click();
+    await expect(yesNo).toHaveAttribute("aria-checked", "true");
+    return;
+  }
+  await block.getByRole("button", { name: /^(Edit|Add|Choose)/ }).click();
+  const select = block.locator("select");
+  if (await select.count()) {
+    await select.selectOption({ label: value });
+  } else {
+    await block.locator("input").fill(value);
+    await block.getByRole("button", { name: "Save" }).click();
+  }
+  await expect(block.locator("select, input")).toHaveCount(0);
+}
+
+/** The step's main action in the bottom bar. */
+export function next(page: Page, name: string | RegExp = "Continue") {
+  return page.getByRole("button", { name });
 }
 
 export function total(page: Page) {
@@ -39,9 +48,9 @@ export async function pickFirstSlot(page: Page) {
   await expect(slot).toHaveAttribute("aria-checked", "true");
 }
 
-/** Reads the booking payload shown in the preview on the current screen. */
-export async function shownPayload(page: Page) {
-  await page.getByRole("button", { name: "Show payload" }).click();
+/** Reads the appointment request shown on the current screen. */
+export async function shownRequest(page: Page) {
+  await page.getByRole("button", { name: "Show the request sent to Notarity" }).click();
   return JSON.parse((await page.locator("pre").innerText()) || "{}") as {
     destinationCountry: string;
     confirmedPrice: number;

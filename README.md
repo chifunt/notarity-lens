@@ -3,6 +3,9 @@
 **Upload the document you need notarised. Lens reads it, shows you where every
 detail comes from, and turns it into the right notary booking.**
 
+**[Try the live demo](https://chifunt.github.io/notarity-lens/)**: it runs
+entirely in your browser, with sample documents included.
+
 Built for [Notarity](https://notarity.com)'s challenge at START Hack Vienna
 2026 and finished afterwards into a working demo. It is a prototype, not an
 official Notarity product, and it never creates a real booking.
@@ -31,13 +34,12 @@ wrong product at the wrong price.
 
 | | |
 |---|---|
-| ![Evidence marked on the PDF](docs/media/03-evidence.png) | **Reads the document and shows its evidence.** Every detail is tied to the passage it was read from, marked on the PDF itself. Select a quote and the page scrolls to it. |
-| ![Three countries, three roles](docs/media/04-country.png) | **Separates the countries by role.** Where you live, where the document is used, where the original goes. A home address is never taken as the country of use. |
-| ![The route from the booking form](docs/media/05-route.png) | **Builds the route from Notarity's own form rules.** An NIE application for Spain automatically brings the companion form, the apostille and the right file under each product. |
-| ![Missing country is asked for](docs/media/11-missing-country.png) | **Asks instead of guessing.** If the document does not say where it will be used, or points to two countries, Lens says so and waits for you. |
+| ![Evidence marked on the PDF](docs/media/02-country.png) | **Reads the document and shows its evidence.** Every detail is tied to the passage it was read from, marked on the PDF beside it. Select a quote and the page scrolls to it. It also separates the countries by role: a home address is never taken as the country of use. |
+| ![The booking from the form's rules](docs/media/03-notarisation.png) | **Builds the booking from Notarity's own form rules.** An NIE application for Spain automatically brings the companion form, the apostille and the right file under each product. |
+| ![Two countries: you choose](docs/media/07-conflict.png) | **Asks instead of guessing.** If the document points to two countries, Lens offers exactly those two. If it names none, Lens asks. |
+| ![Review with itemised price](docs/media/05-review.png) | **Shows the whole booking before anything is created**: every answer, the itemised price, and the exact request that would go to Notarity. |
 
-Then it prices the booking line by line, lets you pick an appointment, and
-shows the exact request that would go to Notarity before you create it.
+Five steps: documents, country, notarisation, appointment, review.
 
 ## Try it
 
@@ -55,11 +57,11 @@ goes through exactly the same pipeline as an upload; nothing is pre-computed.
 
 | Sample | What it shows |
 |---|---|
-| Joshua Timms | Three countries on one page, two documents, apostille and hard copy: EUR 580 |
-| Robert Stevens | A simple route where the document has no email or phone, so Lens asks for exactly those |
+| Joshua Timms | Three countries on one page, and only one decides the booking: EUR 580 |
+| Robert Stevens | No email or phone in the document, so Lens asks for exactly those |
 | Elizabeth Midgley | A bilingual FlexCo deed with a second signer who has to join the appointment |
-| Sofia Rossi | Two receiving authorities in two countries: a conflict the person resolves |
-| Noah Chen | No country of use in the document: asked for, not guessed from the address |
+| Sofia Rossi | Two authorities in two countries: you choose between them |
+| Noah Chen | No country of use in the document: asked for, never guessed from the address |
 | Kenji Tanaka | An NIE application uploaded without its required companion form |
 | Amara Okafor | Everything stated in the document: the shortest path to a booking |
 
@@ -96,11 +98,29 @@ changed country can never leave a stale product or price behind.
 
 More detail is in [docs/architecture.md](docs/architecture.md).
 
+### Interface decisions
+
+The flow was cut from nine screens to five by asking, for each element,
+which decision it helps the person make.
+
+- **The document stays beside the question.** On every step that decides a
+  fact, the PDF is on the left and the fact on the right, so checking a quote
+  never means leaving the step.
+- **One primary action, always in the same place.** A bar at the bottom holds
+  Back, the running total and the step's action. When the action is
+  unavailable the bar says why.
+- **Agreeing costs no clicks.** Continuing a step confirms its facts. Only
+  what needs attention is marked; a correct value has no badge to read.
+- **Two candidates are two buttons.** A conflict between Spain and Italy is
+  not answered from a list of 200 countries.
+- **Nothing is shown that cannot be acted on.** A FlexCo deed has no apostille
+  or hard copy to decide, so those questions are not on the page.
+
 ### Layout
 
 | Path | What it is |
 |---|---|
-| `apps/web` | React + Vite app: the nine-step flow, the PDF evidence viewer, the browser runtime |
+| `apps/web` | React + Vite app: the five-step flow, the PDF evidence viewer, the browser runtime |
 | `apps/api` | Optional Hono API: model reading with grounding, live prices and timeslots |
 | `packages/ai` | The deterministic reader, quote grounding, the model prompt |
 | `packages/notarity` | Condition engine, booking-form walk, payload builder, offline pricing and timeslots |
@@ -123,7 +143,6 @@ pnpm dev               # API on :8787, web on :5173
   credentials to price through Notarity's own endpoint instead of the bundled
   price list.
 
-The header of the app always says which reader and which data are in use.
 
 ## Tests
 

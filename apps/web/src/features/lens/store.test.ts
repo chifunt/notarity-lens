@@ -106,10 +106,10 @@ describe("lens store: reading to booking, in the browser runtime", () => {
           extractionStatus: "failed",
         })),
     });
-    await state().uploadDocuments([file("scan.pdf")]);
-    expect(state().analysisStage).toBe("ready");
-    expect(state().fixture?.payload).toBeUndefined();
-    expect(state().fixture?.inference.uncertainties[0]).toContain("No text could be read");
+    expect(await state().uploadDocuments([file("scan.pdf")])).toBe(false);
+    expect(state().fixture).toBeNull();
+    expect(state().loading).toBe(false);
+    expect(state().error).toContain("No text could be read");
   });
 
   it("clears everything on reset", async () => {
