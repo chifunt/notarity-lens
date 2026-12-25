@@ -91,6 +91,7 @@ export function ReviewScreen() {
                 <Button
                   type="button"
                   disabled={!ready || loading}
+                  className="whitespace-nowrap"
                   onClick={async () => {
                     if (await submitBooking()) navigate("/done");
                   }}
@@ -140,10 +141,19 @@ export function ReviewScreen() {
                 <div className="grid content-start gap-5">
                   <dl className="divide-y divide-border rounded-xl border border-border bg-card">
                     {rows.map((row) => (
-                      <div key={row.label} className="grid gap-x-4 gap-y-0.5 px-5 py-3 sm:grid-cols-[9rem_1fr_auto] sm:items-baseline">
+                      <div
+                        key={row.label}
+                        className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-0.5 px-4 py-3 sm:grid-cols-[9rem_minmax(0,1fr)_auto] sm:items-baseline sm:px-5"
+                      >
                         <dt className="text-sm text-muted-foreground">{row.label}</dt>
-                        <dd className="break-words text-sm font-medium text-foreground">{row.value}</dd>
-                        <Link to={row.to} aria-label={`Change ${row.label}`} className={`${link} text-sm`}>
+                        <dd className="col-start-1 row-start-2 break-words text-sm font-medium text-foreground sm:col-start-2 sm:row-start-1">
+                          {row.value}
+                        </dd>
+                        <Link
+                          to={row.to}
+                          aria-label={`Change ${row.label}`}
+                          className={`${link} col-start-2 row-span-2 row-start-1 self-center text-sm sm:col-start-3 sm:row-span-1`}
+                        >
                           Change
                         </Link>
                       </div>

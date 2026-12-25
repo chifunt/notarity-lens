@@ -114,6 +114,10 @@ which decision it helps the person make.
   what needs attention is marked; a correct value has no badge to read.
 - **Two candidates are two buttons.** A conflict between Spain and Italy is
   not answered from a list of 200 countries.
+- **The document marks what the step is about.** The passages behind the
+  current step's facts are marked strongly, everything else faintly. Picking
+  a passage on the page names the fact it backs, and the step's passages can
+  be stepped through one by one or zoomed into on a phone.
 - **Nothing is shown that cannot be acted on.** A FlexCo deed has no apostille
   or hard copy to decide, so those questions are not on the page.
 
@@ -163,8 +167,8 @@ quote behind it.
 ## Tests
 
 ```bash
-pnpm test        # 96 unit and API tests
-pnpm test:e2e    # 10 browser tests against the production build (uses local Chrome)
+pnpm test        # 103 unit and API tests
+pnpm test:e2e    # 15 browser tests against the production build, two at phone size (uses local Chrome)
 pnpm read:pdf path/to/file.pdf   # see what the reader finds in any PDF
 pnpm --filter @notarity-lens/api read:live   # every sample through the configured model, compared with the rules
 ```

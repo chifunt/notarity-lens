@@ -29,12 +29,14 @@ function PageView({
   page,
   width,
   evidence,
+  focusIds,
   activeEvidenceId,
   onEvidenceClick,
 }: {
   page: LoadedPage;
   width: number;
   evidence: EvidenceRef[];
+  focusIds?: Set<string>;
   activeEvidenceId?: string;
   onEvidenceClick?: (evidence: EvidenceRef) => void;
 }) {
@@ -94,7 +96,7 @@ function PageView({
 
   useLayoutEffect(() => {
     if (!activeEvidenceId) return;
-    activeRef.current?.scrollIntoView({ block: "center", behavior: "smooth" });
+    activeRef.current?.scrollIntoView({ block: "center", inline: "center", behavior: "smooth" });
   }, [activeEvidenceId, highlights]);
 
   return (
@@ -106,6 +108,8 @@ function PageView({
       <canvas ref={canvasRef} className="block h-full w-full" />
       {highlights.map(({ evidence: item, rect, first }, index) => {
         const active = item.id === activeEvidenceId;
+        // Without a focus set every passage counts as this step's.
+        const focused = !focusIds || focusIds.has(item.id);
         return (
           <button
             key={`${item.id}-${index}`}
@@ -115,10 +119,15 @@ function PageView({
             aria-label={`Cited text: ${item.quote}`}
             data-evidence-id={item.id}
             data-active={active || undefined}
+            data-focus={focused || undefined}
             onClick={() => onEvidenceClick?.(item)}
             className={cn(
               "lens-pdf-highlight absolute cursor-pointer rounded-[2px] mix-blend-multiply transition-colors",
-              active ? "lens-pdf-highlight-active bg-primary/45" : "bg-amber-300/55 hover:bg-amber-400/70",
+              active
+                ? "lens-pdf-highlight-active bg-primary/45"
+                : focused
+                  ? "bg-amber-300/55 hover:bg-amber-400/70"
+                  : "bg-slate-400/20 hover:bg-slate-400/35",
             )}
             style={rectStyle(rect)}
           />
@@ -139,6 +148,8 @@ function rectStyle(rect: QuoteRect) {
 export function PdfEvidenceViewer({
   document,
   evidence,
+  focusIds,
+  zoom = 1,
   activeEvidenceId,
   onEvidenceClick,
   onUnavailable,
@@ -146,6 +157,10 @@ export function PdfEvidenceViewer({
 }: {
   document: ExtractedDocument;
   evidence: EvidenceRef[];
+  /** The passages the current step is about; the others are marked faintly. */
+  focusIds?: Set<string>;
+  /** 1 fits the page to the panel's width. */
+  zoom?: number;
   activeEvidenceId?: string;
   onEvidenceClick?: (evidence: EvidenceRef) => void;
   /** Called when the PDF itself cannot be shown (for example after a reload). */
@@ -214,13 +229,14 @@ export function PdfEvidenceViewer({
         <p className="p-6 text-center text-sm text-muted-foreground">Opening the document…</p>
       ) : null}
       {state === "ready" && width > 0 ? (
-        <div className="grid gap-3 p-3">
+        <div className="grid w-max min-w-full gap-3 p-3">
           {pages.map((page) => (
             <PageView
               key={page.pageNumber}
               page={page}
-              width={width}
+              width={Math.round(width * zoom)}
               evidence={evidence.filter((item) => (item.page ?? 1) === page.pageNumber)}
+              focusIds={focusIds}
               activeEvidenceId={activeEvidenceId}
               onEvidenceClick={onEvidenceClick}
             />

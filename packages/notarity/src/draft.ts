@@ -184,11 +184,19 @@ export function buildDraft(
   if (!EMAIL.test(email)) {
     blockers.push({
       field: "participantEmail",
-      message: "Add the signer's email.",
+      // A typed but unusable address is named as such, not as missing.
+      message: email
+        ? "This email address looks incomplete. Use the form name@example.com."
+        : "Add the signer's email.",
     });
   }
   if (!phone) {
     blockers.push({ field: "participantPhone", message: "Add a phone number." });
+  } else if (phone.replace(/\D/g, "").length < 6) {
+    blockers.push({
+      field: "participantPhone",
+      message: "This phone number looks too short. Include the country code.",
+    });
   }
 
   // --- billing -------------------------------------------------------------

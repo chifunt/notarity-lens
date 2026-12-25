@@ -18,8 +18,17 @@ function Stepper() {
 
   return (
     <nav aria-label="Progress" className="min-w-0 flex-1">
-      <p className="text-right text-xs text-muted-foreground lg:hidden">
-        {label ? `Step ${current + 1} of ${steps.length}: ${label}` : "Done"}
+      <p className="text-right text-xs leading-4 text-muted-foreground lg:hidden">
+        {label ? (
+          <>
+            <span className="block whitespace-nowrap">
+              Step {current + 1} of {steps.length}
+            </span>
+            <span className="block whitespace-nowrap font-medium text-foreground">{label}</span>
+          </>
+        ) : (
+          "Done"
+        )}
       </p>
       <ol className="hidden items-center justify-center gap-1 lg:flex">
         {steps.map((step, index) => {
@@ -117,7 +126,7 @@ export function AppShell({
             <img
               src={`${import.meta.env.BASE_URL}notarity-logo-name.svg`}
               alt="Notarity"
-              className="h-7 w-auto"
+              className="h-6 w-auto sm:h-7"
             />
             <span className="rounded-full bg-primary/10 px-2 py-0.5 text-xs font-semibold text-primary">
               Lens

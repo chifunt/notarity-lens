@@ -303,7 +303,7 @@ export function StartScreen() {
                     <span className="block text-sm font-semibold text-foreground">
                       {sample.shows}
                     </span>
-                    <span className="block truncate text-sm text-muted-foreground">
+                    <span className="line-clamp-2 text-sm text-muted-foreground sm:line-clamp-1">
                       {sample.name}. {sample.scenario}
                     </span>
                   </span>

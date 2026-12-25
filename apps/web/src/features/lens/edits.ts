@@ -44,17 +44,23 @@ function normalise(edit: FieldEdit) {
 }
 
 function editedField(edit: FieldEdit, existing: InferredField | undefined): InferredField {
+  const value = normalise(edit);
+  // Picking one of the candidates the document named is a choice, not a correction.
+  const chosen =
+    existing?.status === "conflict" && (existing.options ?? []).some((option) => option === value);
   return {
     key: edit.key,
     label: existing?.label ?? fieldLabel(edit.key),
-    value: normalise(edit),
+    value,
     status: "edited",
     confidence: undefined,
     // The quotes stay visible: they are what the person overruled.
     evidence: existing?.evidence ?? [],
-    explanation: existing?.evidence.length
-      ? "You changed what Lens read."
-      : "Added by you.",
+    explanation: chosen
+      ? "You chose this from the candidates in the document."
+      : existing?.evidence.length
+        ? "You changed what Lens read."
+        : "Added by you.",
     requiresConfirmation: false,
   };
 }

@@ -46,6 +46,18 @@ describe("applyEdit", () => {
     expect(fieldByKey(back, "requiredCompanionDocument")).toBeUndefined();
   });
 
+  it("calls picking one of two named countries a choice, and anything else a change", () => {
+    const evidence = [{ id: "e1", documentId: "doc-1", filename: "a.pdf", quote: "Italian tax authorities", source: "rule" as const }];
+    const conflict = {
+      ...base,
+      countryOfUse: field("countryOfUse", "", { status: "conflict", options: ["ES", "IT"], evidence }),
+    };
+    expect(applyEdit(conflict, { key: "countryOfUse", value: "IT" }).countryOfUse.explanation).toMatch(/chose/);
+    expect(applyEdit(conflict, { key: "countryOfUse", value: "France" }).countryOfUse.explanation).toBe(
+      "You changed what Lens read.",
+    );
+  });
+
   it("asks for a delivery address when a hard copy is switched on", () => {
     const next = applyEdit(base, { key: "hardCopy", value: true });
     expect(next.shippingAddress).toMatchObject({ value: "", status: "missing" });

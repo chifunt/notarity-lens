@@ -41,15 +41,19 @@ export function StepBar({
     <>
       <Link
         to={back}
-        className="inline-flex min-h-10 items-center gap-2 rounded-md px-3 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
+        aria-label="Back"
+        className="inline-flex min-h-10 items-center gap-2 rounded-md px-2.5 text-sm font-medium text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary sm:px-3"
       >
         <ArrowLeft className="h-4 w-4" aria-hidden="true" />
-        Back
+        <span className="hidden sm:inline">Back</span>
       </Link>
-      <div className="flex flex-1 flex-wrap items-center justify-end gap-x-5 gap-y-2">
-        {hint ? <p className="text-sm text-muted-foreground">{hint}</p> : null}
-        <p className="text-sm text-muted-foreground">
-          Total{" "}
+      <div className="flex flex-1 flex-wrap items-center justify-end gap-x-3 gap-y-1 sm:gap-x-5">
+        {/* On a phone the note takes its own line, so the actions stay on one row. */}
+        {hint ? (
+          <p className="basis-full text-right text-xs text-muted-foreground sm:basis-auto sm:text-sm">{hint}</p>
+        ) : null}
+        <p className="shrink-0 text-sm text-muted-foreground">
+          <span className="sr-only sm:not-sr-only">Total </span>
           <span className="ml-1 text-lg font-semibold tabular-nums text-foreground" data-testid="price-total">
             {price ? formatEuro(price.confirmedPrice) : "–"}
           </span>
@@ -112,6 +116,7 @@ export function StepLayout({
   const panel = useRef<HTMLDivElement>(null);
 
   const index = steps.findIndex((item) => item.path === step);
+  const focusKeys = Object.keys(fieldSpecs).filter((key) => fieldSpecs[key]?.step === step);
   const previous = steps[index - 1]?.path ?? "/";
   const next = steps[index + 1]?.path ?? "/review";
   const reason = blockers.find((blocker) => fieldSpecs[blocker.field]?.step === step)?.message ?? blocked;
@@ -124,6 +129,14 @@ export function StepLayout({
     }
   };
 
+  // The way back from a passage to the fact it backs, when they are stacked.
+  const showFact = (keys: string[]) => {
+    const target = keys
+      .map((key) => document.querySelector<HTMLElement>(`[data-fact="${key}"]`))
+      .find(Boolean);
+    (target ?? document.querySelector("h1"))?.scrollIntoView({ behavior: "smooth", block: "center" });
+  };
+
   return (
     <RequireFixture>
       {(fixture) => (
@@ -133,6 +146,7 @@ export function StepLayout({
               <Button
                 type="button"
                 disabled={Boolean(reason)}
+                className="whitespace-nowrap"
                 onClick={() => {
                   void confirmFields(confirms);
                   navigate(next);
@@ -161,10 +175,12 @@ export function StepLayout({
                 <EvidencePanel
                   inference={fixture.inference}
                   documents={fixture.documents}
+                  focusKeys={focusKeys}
                   activeDocumentId={active?.documentId}
                   activeEvidenceId={active?.id}
                   onDocumentChange={() => setActive(undefined)}
                   onEvidenceSelect={setActive}
+                  onShowFact={showFact}
                 />
               </div>
             </div>

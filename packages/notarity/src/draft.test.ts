@@ -158,6 +158,23 @@ describe("buildDraft: what blocks a booking", () => {
     ]);
   });
 
+  it("tells a typed but unusable email or phone apart from a missing one", () => {
+    const draft = buildDraft(
+      joshua({
+        people: [
+          field("participant", "Joshua Timms"),
+          field("participantEmail", "joshua.timms@example"),
+          field("participantPhone", "12-34"),
+        ],
+      }),
+    );
+    expect(draft.payload).toBeUndefined();
+    expect(draft.blockers).toEqual([
+      { field: "participantEmail", message: expect.stringMatching(/looks incomplete/) },
+      { field: "participantPhone", message: expect.stringMatching(/looks too short/) },
+    ]);
+  });
+
   it("asks for a full delivery address when a hard copy is wanted", () => {
     const draft = buildDraft(joshua({ shippingAddress: field("shippingAddress", "Barcelona, Spain") }));
     expect(draft.blockers.map((blocker) => blocker.field)).toEqual(["shippingAddress"]);

@@ -31,7 +31,8 @@ const attention: Partial<Record<FieldStatus, { text: string; className: string }
 
 const bare = (text: unknown) => String(text).toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
 
-function QuoteChip({ evidence, value }: { evidence: EvidenceRef; value: unknown }) {
+/** A cited passage as a button that shows it in the document. */
+export function QuoteChip({ evidence, value }: { evidence: EvidenceRef; value: unknown }) {
   const { activeId, select } = useContext(EvidenceContext);
   const active = evidence.id === activeId;
   const where = `${evidence.filename}${evidence.page ? `, page ${evidence.page}` : ""}`;
@@ -112,6 +113,8 @@ function Fact({
   // Two candidates are offered as two buttons, not as a list of every country.
   const choices = field.status === "conflict" && input === "country" ? (field.options ?? []) : [];
   const id = `field-${field.key}`;
+  const { activeId } = useContext(EvidenceContext);
+  const shown = field.evidence.some((evidence) => evidence.id === activeId);
 
   useEffect(() => setEditing(false), [field.value]);
 
@@ -125,7 +128,11 @@ function Fact({
   };
 
   return (
-    <div data-field={field.key} className="px-4 py-3.5 sm:px-5">
+    <div
+      data-field={field.key}
+      data-fact={field.key}
+      className={cn("scroll-mt-24 px-4 py-3.5 transition-colors sm:px-5", shown && "bg-primary/[0.04]")}
+    >
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0 flex-1">
           <label htmlFor={editing ? id : undefined} className="text-xs font-medium text-muted-foreground">
